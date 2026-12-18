@@ -80,7 +80,10 @@ Al(80 nm)/Si(100) by TDTR at room temperature, eight surface treatments:
 Hopkins, Phinney, Serrano & Beechem, PRB 82, 085307 (2010), Table I.
 158–193 MW/m²K with the native oxide stripped, 115–144 with it. The Debye DMM
 here (321) is 1.66× the best value. Tested in `tests/test_kapitza_measured.py`.
-This is the first measured target for the Kapitza term (the area-scaling
+Also: Ge/Si 236–244 (Cheng et al. 2021, `CHE21-*`) and Blank & Weber 2019
+Table S2, 12 metals on Si and sapphire by TDTR (`BLA19-*`; Cu/Si 269; Si
+preparation not stated, HF-cleaned inferred; KB §49).
+This was the first measured target for the Kapitza term (the area-scaling
 bridge itself is still untested, below).
 
 The same eight rows seed `openkapitza/data/itr_measured.csv`, the reference

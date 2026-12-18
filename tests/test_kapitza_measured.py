@@ -17,10 +17,12 @@ from openkapitza.schema import FlagSet, Provenance, Quantity, load_material
 DATA = Path(__file__).parent / "benchmarks" / "kapitza_measured.csv"
 
 
-def rows(pair=("Al", "Si")):
-    """The rows for one pair (the file also holds Cheng et al. 2021 Si/Ge, KB 48)."""
+def rows(pair=("Al", "Si"), prefix="HOP10"):
+    """The rows for one pair from one paper (the file also holds Cheng et al. 2021
+    Si/Ge, KB 48, and Blank & Weber 2019 metal/Si and metal/sapphire, KB 49)."""
     with open(DATA, newline="", encoding="utf-8") as fh:
-        return [r for r in csv.DictReader(fh) if {r["material_a"], r["material_b"]} == set(pair)]
+        return [r for r in csv.DictReader(fh) if {r["material_a"], r["material_b"]} == set(pair)
+                and r["case_id"].startswith(prefix)]
 
 
 class AlSi(unittest.TestCase):
@@ -69,12 +71,40 @@ class AlSi(unittest.TestCase):
             self.assertEqual(smooth, max(p[1] for p in pts))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class SiGe(unittest.TestCase):
     def test_epitaxial_target(self):
         # Cheng et al., Nat. Commun. 12, 6901 (2021): MBE Ge on Si, TDTR on two systems.
-        h = sorted(float(r["h_MW_m2K"]) for r in rows(("Si", "Ge")))
+        h = sorted(float(r["h_MW_m2K"]) for r in rows(("Si", "Ge"), "CHE21"))
         self.assertEqual(h, [236.0, 244.0])
+
+
+class BlankWeber(unittest.TestCase):
+    """Blank & Weber, J. Appl. Phys. 125, 095302 (2019), Supplementary Table S2:
+    their own TDTR on Si and sapphire for 12 metals. The Si surface preparation is
+    not stated in S2 (HF-cleaned assumed, KB 49)."""
+
+    def test_table_transcribed(self):
+        si = {r["material_a"]: float(r["h_MW_m2K"]) for r in csv.DictReader(open(DATA, encoding="utf-8"))
+              if r["case_id"].startswith("BLA19") and r["material_b"] == "Si"}
+        sap = {r["material_a"]: float(r["h_MW_m2K"]) for r in csv.DictReader(open(DATA, encoding="utf-8"))
+               if r["case_id"].startswith("BLA19") and r["material_b"] == "Al2O3"}
+        self.assertEqual(len(si), 12)
+        self.assertEqual(len(sap), 12)
+        self.assertEqual((si["Cu"], si["Al"], sap["Cu"], sap["Al"]), (269, 363, 175, 160))
+        self.assertTrue(all(si[m] >= sap[m] for m in si))     # Si above sapphire for every metal
+
+    def test_cu_si_debye_dmm_underpredicts(self):
+        """Our Debye DMM for Cu/Si (~201) is 0.75x the measured 269, while for Al/Si
+        it is 0.88x this paper's 363 and 1.66x Hopkins' best 193: the DMM is a
+        placeholder, not a bound, on metal/Si."""
+        f = FlagSet()
+        T = Quantity.parse(300.0, "K", provenance=Provenance.USER_MEASURED)
+        h = dmm_conductance(load_material("Si", f), load_material("Cu", f), T, f).h_K.si / 1e6
+        cu = [float(r["h_MW_m2K"]) for r in rows(("Cu", "Si"), "BLA19")]
+        self.assertEqual(cu, [269.0])
+        self.assertGreater(h / cu[0], 0.6)
+        self.assertLess(h / cu[0], 0.9)
+
+
+if __name__ == "__main__":
+    unittest.main()

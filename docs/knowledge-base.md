@@ -4472,3 +4472,37 @@ only. An elastic check needs hard, smooth pairs (polished ceramics, Si/Si).
 0.94 (Eq. 23), A_elastic = A_plastic/2, and γ = H/(E′ tan θ) with elastic above
 3 and plastic below 1/3, exactly the constants in `contact/cmy.py` and
 `contact/regime.py`.
+
+## 49. Blank & Weber 2019 supplement: the Cu/Si target (P1-6, 18 Dec 2026)
+
+Supplied: the Supplementary Information of Blank & Weber, J. Appl. Phys. 125,
+095302 (2019). Table S2 holds their own room-temperature TDTR on Si and on
+sapphire for 12 metals (Ag, Al, Au, Cu, Cr, Ir, Mo, Ni, Pd, Pt, Ta, W), next to
+literature values and Debye and sine-type DMM. All 24 rows are now project rows
+(`BLA19-*`) in `tests/benchmarks/kapitza_measured.csv` and
+`openkapitza/data/itr_measured.csv`, so `md/measured.py` has a Cu/Si reference
+for the first time.
+
+| Pair | Measured (MW/m²K) | Our Debye DMM | Ratio |
+|---|---|---|---|
+| Cu/Si | 269 | 201 | 0.75 |
+| Al/Si | 363 | 321 | 0.88 |
+| Cu/sapphire | 175 | — | — |
+| Al/sapphire | 160 | — | — |
+
+**Caveats, stated rather than resolved:**
+- S2 does not say which Si preparation its "TBC Si" column is. The main text
+  tested HF-cleaned and RF-etched Si and says RF-etched is always lower for
+  abrupt interfaces; S2's footnote drops literature on O-plasma-cleaned Si for
+  having an oxide. The column is taken as HF-cleaned (oxide-free), marked
+  "inferred" in the rows.
+- Temperature is room temperature; 300 K assumed. Film thickness is not given.
+- Al/Si 363 agrees with Minnich et al. (360) but is 1.9× Hopkins' best 193
+  (BOE-stripped). The measured Al/Si range is genuinely wide (clean 35–380 in
+  the full table); our Debye DMM sits inside it, not above it as the Hopkins-only
+  comparison suggested. The DMM stays a placeholder, not a bound.
+- Table S1's column labels for transverse and longitudinal sound speed are
+  swapped (Al lists 6360 as "transverse"). Not used.
+
+P1-6 now has measured targets for both die pairs: Al/Si (Hopkins; Blank &
+Weber) and Cu/Si 269. Converged MEAM runs remain on the cloud batch.

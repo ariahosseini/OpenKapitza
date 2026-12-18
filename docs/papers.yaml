@@ -876,13 +876,14 @@
 - key: blank2019
   cite: 'M. Blank & L. Weber, "Towards a coherent database of thermal boundary conductance at metal/dielectric interfaces", J. Appl. Phys. 125, 095302 (2019)'
   url: https://infoscience.epfl.ch/record/264917
-  status: needed
+  status: partial
   topics: [Cu/Si, Al/Si, TDTR, metal/dielectric, measured target]
   findings: >
-    Main text open (EPFL Infoscience): Cu/Si measured on HF-dipped and
-    RF-etched Si, HF-dipped 1.5-2.5x the RF-etched value. Numbers are in
-    Supplemental Material Table 2, not in the open PDF. The only Cu/Si target
-    found; itr_measured.csv has none (P1-6).
+    Supplementary Table S2 supplied 18 Dec: own TDTR for 12 metals on Si and on
+    sapphire. Cu/Si 269, Al/Si 363, Cu/sapphire 175, Al/sapphire 160 MW/m2K.
+    Si preparation not stated in S2 (HF-cleaned inferred). All 24 rows are
+    project rows BLA19-* (P1-6).
+  kb: ["49"]
 
 - key: hegazy1985thesis
   cite: 'A. A. Hegazy, "Thermal Joint Conductance of Conforming Rough Surfaces: Effect of Surface Micro-Hardness Variation", PhD thesis, University of Waterloo (1985); UWSpace PDF'

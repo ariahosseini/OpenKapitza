@@ -60,9 +60,10 @@ class TestNames(unittest.TestCase):
 
 
 def _seed_file(d: Path) -> str:
-    """The project's own rows only, so the logic tests do not move with imports."""
+    """The project's own rows only, so the logic tests do not move with imports.
+    Blank & Weber 2019 (BLA19-*, KB 49) is left out: these tests pin Hopkins 2010."""
     rows = [ln for ln in M.DATA.read_text().splitlines(True)
-            if ln.startswith(("#", "id,")) or ",project," in ln]
+            if ln.startswith(("#", "id,")) or (",project," in ln and not ln.startswith("BLA19-"))]
     p = d / "seed.csv"
     p.write_text("".join(rows))
     return str(p)
