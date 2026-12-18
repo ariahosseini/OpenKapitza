@@ -32,6 +32,9 @@ class MaterialSpec:
     # Heat-carrier mean free path data for the ballistic-spot check
     # (contact.ballistic, P0-11): {carrier, mfp_nm | mfp_long_fraction, ...}.
     ballistic: dict | None = None
+    # Conduction electrons, for metal/metal faces (md.electron_dmm, S-4):
+    # {gamma_J_m3K2, v_F_m_s, transition, source}. None for non-metals.
+    electron: dict | None = None
     notes: str | None = None
     verified: bool = False
 

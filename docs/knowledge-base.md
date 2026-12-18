@@ -4359,3 +4359,48 @@ quoted.
 **Not done.** The 4 nm slab-length check was stopped in §45 and not re-run on
 the annealed cell. The 2 nm halves agree, the drift is clean and one decay
 carries the variance, so it is listed as a confirmation, not a blocker.
+
+## 47. Metal/metal faces: the electronic estimate replaces the phonon DMM (S-4, 18 Dec 2026)
+
+**What was wrong.** Every bare joint took its interface term from the Debye
+(phonon) DMM, metal/metal pairs included: Ni 200/Ni 200, SS 304, Al 6061. The
+flag then read "a Debye-DMM placeholder ... run the Phase-1 NEMD calculation",
+and on a smooth Al 6061 pair the planner recommended MD (the phonon DMM's
+factor-2.5 band moved h by ~14 %). Across a metal/metal face the heat is
+carried by electrons (§23): phonon MD is the wrong tool and the recommendation
+could not be acted on.
+
+**Now** (`md/electron_dmm.py`, `interface_conductance`): when both sides carry
+an `electron:` entry in `materials.yaml`, the face uses
+- the electronic DMM of Gundrum, Cahill & Averback (PRB 72, 245426, 2005),
+  h = Z_a Z_b / (4 (Z_a + Z_b)), Z = γ T v_F, when both sides have
+  free-electron data (γ per volume from Kittel Table 6.3 over the molar
+  volume; v_F from Kittel Table 6.1);
+- otherwise (transition metals, alloys: Ni 200, SS 304) the lowest measured
+  class, **2 GW/m²K**, because the free-electron model over-predicts Al/Ni by
+  ~5× (Li & Feser, arXiv:2311.11220: 1.7–2.6 measured vs 11.3).
+
+Factor-2 band either way; flag `KAPITZA_ELECTRONIC` (INFO), which states the
+measured 1.7–21 GW/m²K range and that oxide films are not included. The
+planner says "not needed: metal/metal contact, electrons carry the heat" for
+these pairs whatever the share. Metal/semiconductor faces (Si/Al, Si/Cu) keep
+the phonon DMM and the MD routes, with the electron–phonon band of §7.
+
+| pair, 300 K | h_K (GW/m²K) | measured |
+|---|---|---|
+| Al/Cu | 7.4 (EDMM) | ~4 (Gundrum); 7–21, likely 8.5–8.8 (Li & Feser) |
+| Al/Al | 10.3 | grain boundary, no measured target |
+| Cu/Cu | 5.8 | — |
+| Ni 200, SS 304, Al/Ni | 2.0 (measured class) | Al/Ni 1.7–2.6 |
+
+h is linear in T, as Gundrum measured. Inputs: Al γ = 1.35 mJ/mol K² over
+9.96 cm³/mol = 135 J/m³K², v_F 2.03×10⁶ m/s; Cu 0.695 / 7.09 = 98 J/m³K²,
+1.57×10⁶ m/s; Al 6061 takes pure-Al values (alloying scatters electrons but
+barely changes γ or v_F).
+
+**Effect on the benchmark: none.** 207 points, geometric mean 1.030, spread
+1.13, unchanged, because the interface term is ≤ 1 % of these joints'
+resistance either way. The change is in what the package says and plans.
+Tests: `tests/test_electron_dmm.py` (range, formula, linear T, fallback,
+metal/semiconductor untouched); the agent test that expected MD for a smooth
+Al 6061 joint now expects "not needed".

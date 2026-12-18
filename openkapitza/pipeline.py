@@ -40,6 +40,7 @@ from .contact import (
 from .contact.macro import crowned_gap_conductance
 from .gap import GapResult, gap_conductance, gas_state, vacuum_gap
 from .md.dmm import KapitzaEstimate, dmm_conductance
+from .md.electron_dmm import interface_conductance
 from .network import MonteCarloResult, NetworkResult, combine, propagate, sample_lognormal
 from .network.stack import StackResult, as_network, stack_resistance
 from .schema import (
@@ -210,7 +211,7 @@ def run_continuum(
 
     # -- interfacial term ---------------------------------------------------
     if kapitza is None:
-        kapitza = dmm_conductance(a, b, inputs.temperature, flags)
+        kapitza = interface_conductance(a, b, inputs.temperature, flags)
     elif kapitza.source == "md":
         # classical MD below the Debye temperature: the bracket, on the value in use
         from .md.dmm import quantum_check
@@ -267,7 +268,7 @@ def _stack_kapitza(inputs: JointInputs, flags: FlagSet):
             out.append(None); continue
         try:
             inner = load_material(layer.material_key, FlagSet())
-            est = dmm_conductance(outer, inner, inputs.temperature, flags)
+            est = interface_conductance(outer, inner, inputs.temperature, flags)
             out.append(est.h_K)
         except (KeyError, ValueError, FileNotFoundError):
             out.append(None)

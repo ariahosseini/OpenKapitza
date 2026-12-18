@@ -82,6 +82,7 @@ Ge:
       Kittel, Introduction to Solid State Physics, 8th ed. (2004), Debye temperature table (as reproduced on Wikipedia 'Debye model')
 
 Al:
+  electron: {gamma_J_m3K2: 135.0, v_F_m_s: 2.03e6, transition: false, source: 'Kittel, Introduction to Solid State Physics, 8th ed. (2004): gamma from Table 6.3 (mJ/mol K^2) / molar volume M/rho; v_F free-electron, Table 6.1; 1.35 mJ/mol K^2 / 9.96 cm^3/mol'}  # S-4
   name: Aluminium (pure, annealed)
   ballistic: {carrier: electron, mfp_nm: 18.9, source: 'D. Gall, J. Appl. Phys. 119, 085101 (2016), room-temperature electron mean free path (VERIFY)'}  # P0-11
   phase: crystalline
@@ -117,6 +118,7 @@ Al:
       Hardnesses of the elements (Wikipedia data page; primary reference Samsonov, Handbook of the physicochemical properties of the elements, 1968): Vickers 160-350 MPa for Al; the value here is the top of that range and pretreatment moves it by several hundred percent
 
 Al6061:
+  electron: {gamma_J_m3K2: 135.0, v_F_m_s: 2.03e6, transition: false, source: 'ESTIMATE: pure-Al values (Kittel, Introduction to Solid State Physics, 8th ed. (2004): gamma from Table 6.3 (mJ/mol K^2) / molar volume M/rho; v_F free-electron, Table 6.1); alloying scatters electrons but barely changes gamma or v_F'}  # S-4
   name: Aluminium alloy 6061-T6
   ballistic: {carrier: electron, mfp_nm: 13.3, source: 'ESTIMATE: pure-Al 18.9 nm (Gall 2016) scaled by k 167/237 for alloy scattering'}  # P0-11
   phase: crystalline
@@ -149,6 +151,7 @@ Al6061:
       Bahrami, Yovanovich & Culham, AIAA 2004-0989, Table 10 (after Nho 1990): 10^3 C_T = -1.190 /C, T_max 183 C
 
 Cu:
+  electron: {gamma_J_m3K2: 98.0, v_F_m_s: 1.57e6, transition: false, source: 'Kittel, Introduction to Solid State Physics, 8th ed. (2004): gamma from Table 6.3 (mJ/mol K^2) / molar volume M/rho; v_F free-electron, Table 6.1; 0.695 mJ/mol K^2 / 7.09 cm^3/mol'}  # S-4
   name: Copper (pure, annealed)
   ballistic: {carrier: electron, mfp_nm: 39.9, source: 'D. Gall, J. Appl. Phys. 119, 085101 (2016), room-temperature electron mean free path (VERIFY)'}  # P0-11
   phase: crystalline
@@ -219,6 +222,7 @@ SiO2:
       Corning, 'HPFS Fused Silica Industrial Grade' (Oct 2008), values at 25 C: Knoop hardness 522 kg/mm^2 (100 g). Knoop, not Vickers
 
 SS304:
+  electron: {gamma_J_m3K2: null, v_F_m_s: null, transition: true, source: 'Fe-Cr-Ni alloy: no free-electron data; measured transition-metal class used'}  # S-4
   name: Stainless steel 304
   ballistic: {carrier: electron, mfp_nm: 1.0, source: 'ORDER-OF-MAGNITUDE ESTIMATE for a disordered alloy (k 16 W/mK); negligible at any engineering spot size'}  # P0-11
   phase: crystalline
@@ -262,6 +266,7 @@ SS304:
       Bahrami, Yovanovich & Culham, AIAA 2004-0989, Table 10 (after Nho 1990): c1(25.2 C) = 7339 MPa, 10^3 C_T = -1.675 /C, T_max 190 C, fitted with c2 = -0.279
 
 Ni200:
+  electron: {gamma_J_m3K2: 1065.0, v_F_m_s: null, transition: true, source: 'gamma: Kittel Table 6.3, 7.02 mJ/mol K^2 / 6.59 cm^3/mol; transition metal, no free-electron v_F'}  # S-4
   name: Nickel 200
   ballistic: {carrier: electron, mfp_nm: 5.87, source: 'D. Gall, J. Appl. Phys. 119, 085101 (2016), room-temperature electron mean free path (VERIFY)'}  # P0-11
   phase: crystalline
