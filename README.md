@@ -126,12 +126,14 @@ loads, and with a physisorbed gas layer in the contact (20 NEMD runs):
 - Load matters most for weak contacts (×7 from 0 to 2 GPa at LJ ×¼); strong
   ones saturate by 0.5 GPa.
 - A full Ar or N₂ monolayer costs 10–25 %; half a layer costs nothing
-  measurable. He reads *higher* than the bare contact, which is not yet
-  explained.
-- The absolute level is not settled: at LJ ×1, 1 GPa the Langevin drive
-  reads 1.6× the imposed flux (hollow square). A drive comparison (Langevin
-  damping 0.1 vs 0.5 ps, eHEX vs HEX) is running
-  ([KB §26, §28](docs/knowledge-base.md)).
+  measurable. He reads *higher* than the bare contact: mostly its light
+  mass, partly direct Si–Ge attraction across the thinner layer (KB §41).
+- The absolute level is settled for the imposed-flux drive: on annealed
+  faces the drive-free equilibrium run gives 41.0 ± 3.0 MW/m²K, HEX
+  43.7 ± 1.4, Langevin 72.7 ± 2.5 (hollow square), so Langevin over-reads
+  ~1.7× on these weak contacts. Annealing the faces raises h ~8 %; the
+  plotted (unannealed) points are that much low
+  ([KB §46](docs/knowledge-base.md)).
 
 Figures: `python3 scripts/make_readme_figures.py`.
 
@@ -383,16 +385,17 @@ tests/        unit, physics and benchmark tests; benchmarks/ and data/ fixtures
 ```
 
 ```bash
-python3 -m unittest discover -s tests      # ~735 tests, ~40 s
+python3 -m unittest discover -s tests      # ~800 tests, ~45 s
 ```
 
 ## Status
 
 Phases 0–2 built. Phase 3 (agent) built: guided input, planning, files and
 sweeps, cited lookup, the MD job loop (submit, poll, diagnose, retry, ingest),
-and an MCP server; MD runs on a laptop (queued, checkpointed). Under way: the
-interface-type sweep, the Si/Ge length axis and the scenario list in
-[`docs/open-issues.md`](docs/open-issues.md); then Phase 4 ML potentials.
+and an MCP server; MD runs on a laptop (queued, checkpointed). Metal/metal
+faces use an electronic estimate, not MD (KB §47). What is left, grouped by
+what it needs (no compute, one rented machine, a cluster, a GPU-trained
+potential, papers), is at the top of [`docs/open-issues.md`](docs/open-issues.md).
 
 ## License and citation
 

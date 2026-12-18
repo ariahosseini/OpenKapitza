@@ -14,6 +14,26 @@ Last updated: 18 Dec 2026 (S-5 drive question settled, KB §46). Before that: 23
 
 ---
 
+## Path to v1.0 (18 Dec 2026)
+
+Everything below, grouped by what it needs to close.
+
+- **Done without new compute (18 Dec):** S-5 drive level (KB §46), S-4
+  metal/metal estimate (KB §47), P0-6 material sources.
+- **One rented machine** (`scripts/prepare_cloud.py`, [`cloud-runbook.md`](cloud-runbook.md),
+  ~11 h, ≈ $30–40): P1-3/P1-4 64 nm re-run, P1-6 Si/Al and Si/Cu, P1-14 TTM
+  pair, P1-16 incoherent Si/Ge, S-9 disorder set. Add P1-9/P1-10 spot
+  pressure and S-11 400 K Si/Ge to the same batch.
+- **Cluster or long laptop runs:** P2-2/3/5/6 Si/SiO₂ (10¹² K/s, 8 nm),
+  P1-11/P1-12 throughput and equilibration, P5-1 bulk k.
+- **A trained Si/Ge (and SiC/GaN) MLIP on a GPU:** P4-1, P1-5.
+- **Papers needed:** P0-2 Mahammed 2010; P0-4 Fuller & Marotta 2001,
+  Bahrami/Yovanovich/Marotta 2006; P0-10 Milanez unloading tables; P5-4
+  Marmier 1997; P0-1 Prasher 2005; P0-13 a tabulated doped-Si k(n).
+- **Proposed v2 (not started):** S-7 water/organics, S-8 metal oxides,
+  P0-12 PSD slope model, P3-3 user study.
+- **Decision:** H-1 repository visibility.
+
 ## Phase 1 — MD interfacial resistance (current focus)
 
 | ID | Item | Status | Closes when |
