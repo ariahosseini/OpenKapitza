@@ -40,6 +40,7 @@ from .contact import (
 from .contact.macro import crowned_gap_conductance
 from .gap import GapResult, gap_conductance, gas_state, vacuum_gap
 from .md.dmm import KapitzaEstimate, dmm_conductance
+from .md.electron_dmm import interface_conductance
 from .network import MonteCarloResult, NetworkResult, combine, propagate, sample_lognormal
 from .network.stack import StackResult, as_network, stack_resistance
 from .schema import (
@@ -153,8 +154,10 @@ def run_continuum(
                       f"Unloading from {P_max.si / 1e6:.3g} MPa: contact conductance is "
                       f"{ratio:.2f}x the first-loading value at {inputs.pressure.si / 1e6:.3g} MPa "
                       f"(plastic branch; Mikic / Milanez et al.).",
-                      remedy="The unloading magnitudes are checked for internal consistency "
-                             "only; no tabulated unloading data were available to test them.",
+                      remedy="Checked against Milanez's tabulated unloading data (thesis "
+                             "App. 3, 58 points, SS 304 and Ni 200): fully Gaussian model "
+                             "1.05x measured, 25 % RMS; truncated model 1.04x above 400 kPa, "
+                             "1.3-1.5x high below (KB 48).",
                       ratio=ratio)
         else:
             contacts["plastic"] = contact_conductance_plastic(
@@ -210,7 +213,7 @@ def run_continuum(
 
     # -- interfacial term ---------------------------------------------------
     if kapitza is None:
-        kapitza = dmm_conductance(a, b, inputs.temperature, flags)
+        kapitza = interface_conductance(a, b, inputs.temperature, flags)
     elif kapitza.source == "md":
         # classical MD below the Debye temperature: the bracket, on the value in use
         from .md.dmm import quantum_check
@@ -267,7 +270,7 @@ def _stack_kapitza(inputs: JointInputs, flags: FlagSet):
             out.append(None); continue
         try:
             inner = load_material(layer.material_key, FlagSet())
-            est = dmm_conductance(outer, inner, inputs.temperature, flags)
+            est = interface_conductance(outer, inner, inputs.temperature, flags)
             out.append(est.h_K)
         except (KeyError, ValueError, FileNotFoundError):
             out.append(None)

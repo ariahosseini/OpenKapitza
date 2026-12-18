@@ -168,7 +168,8 @@ Every field, with its unit (other units are accepted and converted: `0.0008 mm`,
 | `layers` | `name thickness_um k [voids] [material]; ...` | bond | — |
 | `z_trunc` | number of σ, or `reference` | advanced | fully Gaussian |
 | `max_pressure_MPa` | MPa | advanced | first loading |
-| `doping_a_cm3`, `doping_b_cm3` | cm⁻³, doped silicon | advanced | undoped; ≥ 1e19 is flagged (k over-stated) |
+| `doping_a_cm3`, `doping_b_cm3` | cm⁻³, doped silicon | advanced | undoped; above ~1e18 k is scaled by Liao et al.'s 300 K ratio (×0.85 p-type at 1e19, ×0.54 at 1e21) and flagged |
+| `doping_type_a`, `doping_type_b` | n / p | when a doping is given | not stated: p-type (the larger reduction), n-type reported as the band |
 | `Hv_a_GPa`, `Hv_b_GPa` | GPa | advanced | database |
 | `c1_a_GPa` + `c2_a`, `c1_b_GPa` + `c2_b` | GPa, – | advanced | database (none for Cu, Al) |
 | `h_K_MW` | MW/m²K, per real contact area | advanced | DMM placeholder |

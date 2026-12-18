@@ -748,7 +748,7 @@ class TestInputHandling(unittest.TestCase):
 
     def test_unverified_material_is_flagged(self):
         f = FlagSet()
-        load_material("Si", f)
+        load_material("SiO2", f)      # theta_debye unsourced (ill-defined for a glass)
         self.assertIn(Code.MATERIAL_UNVERIFIED, f.codes())
 
     def test_unknown_material_raises(self):
@@ -904,12 +904,15 @@ class TestMaterialSources(unittest.TestCase):
         from openkapitza.schema import load_material
         from openkapitza.schema.flags import Code
         f = FlagSet()
-        si = load_material("Si", f)
+        m = load_material("SiO2", f)
         flag = next(x for x in f.flags if x.code == Code.MATERIAL_UNVERIFIED)
-        self.assertIn("Hv", flag.message); self.assertIn("rho", flag.message)
-        self.assertNotIn("theta_debye", flag.message)            # sourced (Kittel)
-        self.assertIn("UNVERIFIED", si.Hv.citation)
-        self.assertFalse(si.verified)
+        self.assertIn("theta_debye", flag.message)
+        self.assertNotIn("Hv", flag.message)                     # sourced (Knoop, P0-6)
+        self.assertIn("UNVERIFIED", m.theta_debye.citation)
+        # Every field of Si is now sourced (P0-6, 18 Dec 2026): no flag at all.
+        g = FlagSet()
+        load_material("Si", g)
+        self.assertNotIn(Code.MATERIAL_UNVERIFIED, g.codes())
 
     def test_every_source_entry_names_a_real_field(self):
         import yaml

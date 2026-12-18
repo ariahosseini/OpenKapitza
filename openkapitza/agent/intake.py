@@ -103,7 +103,8 @@ class Intake:
             label=f"{a['material_a']}/{a['material_b']}",
         )
         for k in ("Hv_a_GPa", "Hv_b_GPa", "c1_a_GPa", "c2_a", "c1_b_GPa", "c2_b",
-                  "max_pressure_MPa"):
+                  "max_pressure_MPa", "doping_a_cm3", "doping_b_cm3", "doping_type_a",
+                  "doping_type_b"):
             if a.get(k) is not None:
                 kw[k] = a[k]
         jt = a.get("joint_type", "bare")

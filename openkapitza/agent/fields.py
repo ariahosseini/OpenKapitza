@@ -271,11 +271,19 @@ FIELDS: list[Field] = [
           unit="MPa", units=_PRESS, lo=0.0, hi=1000.0, applies=bare, required=no,
           advanced=True),
     Field("doping_a_cm3", "Dopant concentration of side A, if it is doped silicon "
-          "(cm^-3)?", "Above ~1e19 cm^-3 silicon conducts less than its handbook value; "
-          "the answer is flagged.", unit=None, lo=0.0, hi=1e23, required=no, advanced=True),
+          "(cm^-3)?", "Above ~1e18 cm^-3 silicon conducts less than its handbook value; "
+          "k is scaled by the first-principles ratio (Liao et al. 2015).", unit=None, lo=0.0,
+          hi=1e23, required=no, advanced=True),
     Field("doping_b_cm3", "Dopant concentration of side B, if it is doped silicon "
           "(cm^-3)?", "As for side A.", unit=None, lo=0.0, hi=1e23, required=no,
           advanced=True),
+    Field("doping_type_a", "Is side A's silicon n-type or p-type?",
+          "Holes scatter phonons more: p-type loses up to 46 % of k at 1e21, n-type 37 %. "
+          "Not stated: p-type is used.", kind="choice", choices=("n", "p"),
+          applies=lambda a: a.get("doping_a_cm3") is not None, required=no, advanced=True),
+    Field("doping_type_b", "Is side B's silicon n-type or p-type?", "As for side A.",
+          kind="choice", choices=("n", "p"),
+          applies=lambda a: a.get("doping_b_cm3") is not None, required=no, advanced=True),
     Field("Hv_a_GPa", "Bulk Vickers hardness of side A (your measurement)?",
           "Replaces the database value, its least reliable field.",
           unit="GPa", units=("GPa", "MPa"), lo=0.0, hi=100.0, required=no, advanced=True),

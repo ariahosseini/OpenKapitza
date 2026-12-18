@@ -4307,3 +4307,202 @@ warm-up.
   (it was ≥ 90 %, a guess, measured with the thin layer).
 - **700 K chosen:** same heat result, ~5.6 eV lower energy, the more
   settled faces. The main set (`--anneal-K 700`) is running.
+
+## 46. Annealed faces: the drive question is settled (S-5; runs 15–16 Nov, analysed 18 Dec 2026)
+
+**The runs.** The main set of §45, plan step 2, on the LJ ×1, 1 GPa contact
+with both faces annealed at 700 K for 300 ps (`~/ok_jobs/drive_annealed`,
+M3 Pro, np = 5): HEX at 0.94 GW/m² and Langevin 0.1 ps, each with the
+interface tally, and the 2 nm equilibrium run for 20 ns. All three finished
+(15 Nov 05:27, 15 Nov 17:40, 16 Nov 03:27) and were not analysed until now.
+`scripts/analyze_drive_check.py` now measures any `nemd_*` job in the same
+folder and uses those values for the ratios instead of the §41/§43 table.
+Results: `docs/figures/data/drive_annealed.json`.
+
+**The faces stayed settled.** 83–89 % / 84–86 % dimerised (A / B) in every
+`relaxed.data`. The equilibrium run drifted **+0.02 K/ns over 20 ns**
+(300.3 → 300.6 K), against +40 K/ns unannealed. Neither driven run moved
+its mean temperature.
+
+| | unannealed (§41, §43) | **annealed** |
+|---|---|---|
+| HEX, 0.94 GW/m² | 40.7 ± 0.5 | **43.7 ± 1.4** (tally 42.7, flux 0.92 vs 0.94 GW/m²) |
+| Langevin 0.1 ps | 66.4 ± 2.4 | **72.7 ± 2.5** (tally 73.7, flux 2.68 vs 2.64 GW/m²) |
+| EMD, 2 nm, one exponential | 36.8 ± 4.9 (warm, 4–20 ns only) | **41.0 ± 3.0** (354 τ, τ = 56.5 ps) |
+| Langevin / HEX | 1.63 | 1.66 |
+
+h in MW/m²K. EMD halves: 41.8 ± 9.2 and 40.6 ± 4.8; quarters 34–48, all
+within their errors. The two-exponential fit splits off a 6.6 ps part with
+13 % of the variance, below the §17 rule (≥ 15 % each), so one exponential is
+quoted.
+
+**Verdict.**
+- **NEMD/EMD: HEX 1.07 ± 0.09, Langevin 1.77 ± 0.14.** Both satisfy the
+  bound (NEMD ≥ EMD). On a contact that conducts ~10× less than the bonded
+  interface the non-equilibrium correction should be small, so the
+  imposed-flux level is the one the equilibrium run supports, and Langevin
+  0.1 ps reads ~1.7× high here. EMD_SHORT (354 τ < 500) means the EMD value,
+  if anything, reads 5–10 % high, which strengthens this.
+- The tally confirms each drive's own flux to 1–2 %, so the gap is in the
+  jump each drive sets up, not in the flux it reports (as §38 found).
+- **For non-bonded and gas-layer contacts, imposed flux (HEX/eHEX) is the
+  drive for absolute h.** This replaces the §26 rule "HEX is not a validated
+  drive for absolute h". Langevin stays the default for bonded interfaces,
+  where the campaign, the damping axis (§43) and the literature comparison
+  were all made with it.
+- **Annealing moved h by +7 % (HEX) and +9 % (Langevin)**, each ~2σ, the
+  same in both drives. The §26 sweep and the gas-layer values (§35, §41) were
+  measured unannealed: their trends stand, and their absolute values are
+  treated as ~5–10 % low (stated, not re-run; plan step 3 of §45 is not
+  triggered by a shift this size).
+
+**Not done.** The 4 nm slab-length check was stopped in §45 and not re-run on
+the annealed cell. The 2 nm halves agree, the drift is clean and one decay
+carries the variance, so it is listed as a confirmation, not a blocker.
+
+## 47. Metal/metal faces: the electronic estimate replaces the phonon DMM (S-4, 18 Dec 2026)
+
+**What was wrong.** Every bare joint took its interface term from the Debye
+(phonon) DMM, metal/metal pairs included: Ni 200/Ni 200, SS 304, Al 6061. The
+flag then read "a Debye-DMM placeholder ... run the Phase-1 NEMD calculation",
+and on a smooth Al 6061 pair the planner recommended MD (the phonon DMM's
+factor-2.5 band moved h by ~14 %). Across a metal/metal face the heat is
+carried by electrons (§23): phonon MD is the wrong tool and the recommendation
+could not be acted on.
+
+**Now** (`md/electron_dmm.py`, `interface_conductance`): when both sides carry
+an `electron:` entry in `materials.yaml`, the face uses
+- the electronic DMM of Gundrum, Cahill & Averback (PRB 72, 245426, 2005),
+  h = Z_a Z_b / (4 (Z_a + Z_b)), Z = γ T v_F, when both sides have
+  free-electron data (γ per volume from Kittel Table 6.3 over the molar
+  volume; v_F from Kittel Table 6.1);
+- otherwise (transition metals, alloys: Ni 200, SS 304) the lowest measured
+  class, **2 GW/m²K**, because the free-electron model over-predicts Al/Ni by
+  ~5× (Li & Feser, arXiv:2311.11220: 1.7–2.6 measured vs 11.3).
+
+Factor-2 band either way; flag `KAPITZA_ELECTRONIC` (INFO), which states the
+measured 1.7–21 GW/m²K range and that oxide films are not included. The
+planner says "not needed: metal/metal contact, electrons carry the heat" for
+these pairs whatever the share. Metal/semiconductor faces (Si/Al, Si/Cu) keep
+the phonon DMM and the MD routes, with the electron–phonon band of §7.
+
+| pair, 300 K | h_K (GW/m²K) | measured |
+|---|---|---|
+| Al/Cu | 7.4 (EDMM) | ~4 (Gundrum); 7–21, likely 8.5–8.8 (Li & Feser) |
+| Al/Al | 10.3 | grain boundary, no measured target |
+| Cu/Cu | 5.8 | — |
+| Ni 200, SS 304, Al/Ni | 2.0 (measured class) | Al/Ni 1.7–2.6 |
+
+h is linear in T, as Gundrum measured. Inputs: Al γ = 1.35 mJ/mol K² over
+9.96 cm³/mol = 135 J/m³K², v_F 2.03×10⁶ m/s; Cu 0.695 / 7.09 = 98 J/m³K²,
+1.57×10⁶ m/s; Al 6061 takes pure-Al values (alloying scatters electrons but
+barely changes γ or v_F).
+
+**Effect on the benchmark: none.** 207 points, geometric mean 1.030, spread
+1.13, unchanged, because the interface term is ≤ 1 % of these joints'
+resistance either way. The change is in what the package says and plans.
+Tests: `tests/test_electron_dmm.py` (range, formula, linear T, fallback,
+metal/semiconductor untouched); the agent test that expected MD for a smooth
+Al 6061 joint now expects "not needed".
+
+## 48. Papers supplied 18 Dec 2026: four items closed, two re-scoped
+
+Seven PDFs: Mahammed et al. (HEFAT 2010), Milanez's thesis (UFSC 2003), Mikic
+(1974), Bahrami, Yovanovich & Marotta (2006), Liao et al. (PRL 2015), Asheghi
+et al. (2002), Marmier et al. (1997). Notes in `docs/papers.yaml`.
+
+**P0-10 unloading: closed.** Milanez's thesis tabulates every point of the
+six tests his paper only plots (App. 3; 184 points, `unloading_milanez.csv`).
+On the 58 first-unloading points, model started from its own first-loading
+point at each test's P_max:
+
+| model | all 58 | P ≥ 400 kPa (19) |
+|---|---|---|
+| Mikic, fully Gaussian | 1.05×, 25 % RMS | 1.02×, 12 % |
+| truncated Gaussian | 1.29×, 46 % | 1.04×, 13 % |
+
+The truncated version over-predicts deep unloading by 1.3–1.5×, as the paper
+said qualitatively; the existing caution below 400 kPa now quotes it.
+Anchoring the model at the measured P_max point instead changes little
+(1.04× / 1.26×), so the error is in the unloading shape, not the start.
+
+**P0-2 Cu/Al in air: closed.** Mahammed et al. give raw temperatures for
+brass/Al (G1) and Al/Al (G2) flats in air at 1 atm, with σ, m, out-of-flatness
+(5–40 µm on 25 mm faces) and bulk hardness (`mahammed_air.csv`). Their Eq. 58
+reproduces their quoted resistances (0.2661 → 0.0744 K/W, 0.45 → 0.3145 K/W).
+Hardness from Sridhar & Yovanovich's correlation on the bulk Brinell value, as
+they did; brass and their Al enter with their own k, E, ν.
+
+| model | pred/meas |
+|---|---|
+| CMY + air gap + macro constriction (P0-9) | 0.87–1.26 on 8 points, 1.06×, 14 % RMS; first G1 point 1.97× |
+| same, vacuum | 0.37–0.92 (air carries 30–60 %) |
+| same, no flatness | 3.1–6.5× |
+
+The first G1 point (1071 N) reads 3× the resistance of the next load, a jump
+the model does not have; it is kept and reported, not dropped. This is the
+first check of the air path on a crowned metal joint, and the macro
+constriction is what makes it work.
+
+**P0-13 doped Si: closed.** Liao et al.'s Fig. 4 (300 K, first principles)
+digitised at 300 dpi: undoped 145.8 W/mK; n-type 144.5 / 138.0 / 122.0 / 91.3,
+p-type 140.6 / 124.5 / 102.7 / 79.3 at 10¹⁸ / 10¹⁹ / 10²⁰ / 10²¹ cm⁻³. The
+ratio now scales Si's k in `build_joint` (`doping_a_cm3`, new
+`doping_type_a` n/p; unstated → p-type with the n-type value as the band), and
+`DOPED_SI_CONDUCTIVITY` reports what was applied. **Bug found on the way:**
+the agent asked for `doping_a/b_cm3` but never passed them to `build_joint`,
+so the old flag could not fire from a session; fixed and tested. Asheghi et
+al. (3 µm films) were not used for the bulk correction: at 300 K their
+boundary scattering is mixed in.
+
+**P5-4 N₂ on Cu: input sourced.** Marmier et al.: measured isosteric heat of
+the N₂ monolayer on Cu(110) 88 ± 4 meV; their LJ model gives 86 meV for one
+molecule and ~32 meV of lateral energy. Calibration target 86 meV (range
+56–92) is in `PHYSISORPTION_MEV`. The MD accommodation run itself remains
+(laptop, short).
+
+**P0-4 elastic branch: stays open, re-scoped.** Bahrami et al. 2006 apply
+Mikic's plasticity index to every polymer specimen in the Marotta–Fletcher
+and Fuller–Marotta sets: γ = 0.17–1.78, plastic or transitional. Polymer/metal
+joints are therefore *not* the elastic test this item assumed, and Fuller &
+Marotta (not supplied) would not supply one either. Their data are in figures
+only. An elastic check needs hard, smooth pairs (polished ceramics, Si/Si).
+
+**Mikic 1974 confirms the elastic branch at source:** prefactor 1.55, exponent
+0.94 (Eq. 23), A_elastic = A_plastic/2, and γ = H/(E′ tan θ) with elastic above
+3 and plastic below 1/3, exactly the constants in `contact/cmy.py` and
+`contact/regime.py`.
+
+## 49. Blank & Weber 2019 supplement: the Cu/Si target (P1-6, 18 Dec 2026)
+
+Supplied: the Supplementary Information of Blank & Weber, J. Appl. Phys. 125,
+095302 (2019). Table S2 holds their own room-temperature TDTR on Si and on
+sapphire for 12 metals (Ag, Al, Au, Cu, Cr, Ir, Mo, Ni, Pd, Pt, Ta, W), next to
+literature values and Debye and sine-type DMM. All 24 rows are now project rows
+(`BLA19-*`) in `tests/benchmarks/kapitza_measured.csv` and
+`openkapitza/data/itr_measured.csv`, so `md/measured.py` has a Cu/Si reference
+for the first time.
+
+| Pair | Measured (MW/m²K) | Our Debye DMM | Ratio |
+|---|---|---|---|
+| Cu/Si | 269 | 201 | 0.75 |
+| Al/Si | 363 | 321 | 0.88 |
+| Cu/sapphire | 175 | — | — |
+| Al/sapphire | 160 | — | — |
+
+**Caveats, stated rather than resolved:**
+- S2 does not say which Si preparation its "TBC Si" column is. The main text
+  tested HF-cleaned and RF-etched Si and says RF-etched is always lower for
+  abrupt interfaces; S2's footnote drops literature on O-plasma-cleaned Si for
+  having an oxide. The column is taken as HF-cleaned (oxide-free), marked
+  "inferred" in the rows.
+- Temperature is room temperature; 300 K assumed. Film thickness is not given.
+- Al/Si 363 agrees with Minnich et al. (360) but is 1.9× Hopkins' best 193
+  (BOE-stripped). The measured Al/Si range is genuinely wide (clean 35–380 in
+  the full table); our Debye DMM sits inside it, not above it as the Hopkins-only
+  comparison suggested. The DMM stays a placeholder, not a bound.
+- Table S1's column labels for transverse and longitudinal sound speed are
+  swapped (Al lists 6360 as "transverse"). Not used.
+
+P1-6 now has measured targets for both die pairs: Al/Si (Hopkins; Blank &
+Weber) and Cu/Si 269. Converged MEAM runs remain on the cloud batch.
