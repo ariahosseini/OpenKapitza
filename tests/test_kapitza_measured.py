@@ -17,9 +17,10 @@ from openkapitza.schema import FlagSet, Provenance, Quantity, load_material
 DATA = Path(__file__).parent / "benchmarks" / "kapitza_measured.csv"
 
 
-def rows():
+def rows(pair=("Al", "Si")):
+    """The rows for one pair (the file also holds Cheng et al. 2021 Si/Ge, KB 48)."""
     with open(DATA, newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
+        return [r for r in csv.DictReader(fh) if {r["material_a"], r["material_b"]} == set(pair)]
 
 
 class AlSi(unittest.TestCase):
@@ -70,3 +71,10 @@ class AlSi(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SiGe(unittest.TestCase):
+    def test_epitaxial_target(self):
+        # Cheng et al., Nat. Commun. 12, 6901 (2021): MBE Ge on Si, TDTR on two systems.
+        h = sorted(float(r["h_MW_m2K"]) for r in rows(("Si", "Ge")))
+        self.assertEqual(h, [236.0, 244.0])
