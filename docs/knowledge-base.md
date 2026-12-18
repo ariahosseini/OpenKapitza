@@ -4307,3 +4307,55 @@ warm-up.
   (it was ≥ 90 %, a guess, measured with the thin layer).
 - **700 K chosen:** same heat result, ~5.6 eV lower energy, the more
   settled faces. The main set (`--anneal-K 700`) is running.
+
+## 46. Annealed faces: the drive question is settled (S-5; runs 15–16 Nov, analysed 18 Dec 2026)
+
+**The runs.** The main set of §45, plan step 2, on the LJ ×1, 1 GPa contact
+with both faces annealed at 700 K for 300 ps (`~/ok_jobs/drive_annealed`,
+M3 Pro, np = 5): HEX at 0.94 GW/m² and Langevin 0.1 ps, each with the
+interface tally, and the 2 nm equilibrium run for 20 ns. All three finished
+(15 Nov 05:27, 15 Nov 17:40, 16 Nov 03:27) and were not analysed until now.
+`scripts/analyze_drive_check.py` now measures any `nemd_*` job in the same
+folder and uses those values for the ratios instead of the §41/§43 table.
+Results: `docs/figures/data/drive_annealed.json`.
+
+**The faces stayed settled.** 83–89 % / 84–86 % dimerised (A / B) in every
+`relaxed.data`. The equilibrium run drifted **+0.02 K/ns over 20 ns**
+(300.3 → 300.6 K), against +40 K/ns unannealed. Neither driven run moved
+its mean temperature.
+
+| | unannealed (§41, §43) | **annealed** |
+|---|---|---|
+| HEX, 0.94 GW/m² | 40.7 ± 0.5 | **43.7 ± 1.4** (tally 42.7, flux 0.92 vs 0.94 GW/m²) |
+| Langevin 0.1 ps | 66.4 ± 2.4 | **72.7 ± 2.5** (tally 73.7, flux 2.68 vs 2.64 GW/m²) |
+| EMD, 2 nm, one exponential | 36.8 ± 4.9 (warm, 4–20 ns only) | **41.0 ± 3.0** (354 τ, τ = 56.5 ps) |
+| Langevin / HEX | 1.63 | 1.66 |
+
+h in MW/m²K. EMD halves: 41.8 ± 9.2 and 40.6 ± 4.8; quarters 34–48, all
+within their errors. The two-exponential fit splits off a 6.6 ps part with
+13 % of the variance, below the §17 rule (≥ 15 % each), so one exponential is
+quoted.
+
+**Verdict.**
+- **NEMD/EMD: HEX 1.07 ± 0.09, Langevin 1.77 ± 0.14.** Both satisfy the
+  bound (NEMD ≥ EMD). On a contact that conducts ~10× less than the bonded
+  interface the non-equilibrium correction should be small, so the
+  imposed-flux level is the one the equilibrium run supports, and Langevin
+  0.1 ps reads ~1.7× high here. EMD_SHORT (354 τ < 500) means the EMD value,
+  if anything, reads 5–10 % high, which strengthens this.
+- The tally confirms each drive's own flux to 1–2 %, so the gap is in the
+  jump each drive sets up, not in the flux it reports (as §38 found).
+- **For non-bonded and gas-layer contacts, imposed flux (HEX/eHEX) is the
+  drive for absolute h.** This replaces the §26 rule "HEX is not a validated
+  drive for absolute h". Langevin stays the default for bonded interfaces,
+  where the campaign, the damping axis (§43) and the literature comparison
+  were all made with it.
+- **Annealing moved h by +7 % (HEX) and +9 % (Langevin)**, each ~2σ, the
+  same in both drives. The §26 sweep and the gas-layer values (§35, §41) were
+  measured unannealed: their trends stand, and their absolute values are
+  treated as ~5–10 % low (stated, not re-run; plan step 3 of §45 is not
+  triggered by a shift this size).
+
+**Not done.** The 4 nm slab-length check was stopped in §45 and not re-run on
+the annealed cell. The 2 nm halves agree, the drift is clean and one decay
+carries the variance, so it is listed as a confirmation, not a blocker.
