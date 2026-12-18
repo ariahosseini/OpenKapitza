@@ -61,6 +61,8 @@ def build_joint(
     slope_instrument: str | None = None,
     doping_a_cm3: float | None = None,
     doping_b_cm3: float | None = None,
+    doping_type_a: str | None = None,
+    doping_type_b: str | None = None,
 ) -> JointInputs:
     """Assemble a JointInputs from values in laboratory units.
 
@@ -113,6 +115,23 @@ def build_joint(
                                  "(measured fits: -0.37 to ~0)")
             mat.c1 = Quantity.parse(c1, "GPa", provenance=Provenance.USER_MEASURED, name="c1")
             mat.c2 = Quantity.parse(c2, "-", provenance=Provenance.USER_MEASURED, name="c2")
+
+    # P0-13: degenerately doped silicon conducts less (Liao et al. 2015, Fig. 4).
+    from .schema.inputs import doped_si_factor
+    factors = []
+    for mat, n, t, side in ((a, doping_a_cm3, doping_type_a, "a"),
+                            (b, doping_b_cm3, doping_type_b, "b")):
+        if t is not None and t not in ("n", "p"):
+            raise ValueError(f'doping_type_{side} must be "n" or "p"')
+        f = None
+        if n is not None and mat.key == "Si":
+            f, lo, hi = doped_si_factor(n, t)
+            if f < 0.99:
+                mat.k = mat.k.with_(si=mat.k.si * f,
+                                    uncertainty=max(mat.k.uncertainty or 0.0,
+                                                    mat.k.si * max(hi - f, 0.05)),
+                                    note=f"doped {n:.1e} cm^-3: x{f:.2f} (Liao et al. 2015)")
+        factors.append(f)
 
     if hardness_rel_unc is not None:
         a.Hv = a.Hv.with_(uncertainty=a.Hv.si * hardness_rel_unc)
@@ -210,6 +229,10 @@ def build_joint(
         label=label or f"{material_a}/{material_b}",
         doping_a_cm3=doping_a_cm3,
         doping_b_cm3=doping_b_cm3,
+        doping_type_a=doping_type_a,
+        doping_type_b=doping_type_b,
+        doping_factor_a=factors[0],
+        doping_factor_b=factors[1],
     )
 
 

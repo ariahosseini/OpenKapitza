@@ -237,10 +237,17 @@
 
 - key: marmier1997
   cite: A. Marmier, C. Ramseyer, P. N. M. Hoang, C. Girardet et al., "Adsorption and structure of N2 on copper(110)", Surface Science 383, 321-339 (1997), doi:10.1016/S0039-6028(97)00202-1
-  status: needed
+  status: full
   topics: [nitrogen, copper, physisorption, adsorption energy, accommodation]
   needed_for: N2 on Cu adsorption energy to calibrate air accommodation (open issue P5-4)
   kb: ["12"]
+  findings: >
+    Read 18 Dec 2026. Measured isosteric heat of the N2 monolayer on Cu(110):
+    88 +/- 4 meV/molecule (He scattering, Arrhenius); desorbs above 29 K.
+    Their LJ model: N-Cu eps 3.27 meV, sigma 3.753 A (combination rules),
+    single molecule 86 meV at the hollow site, ~32 meV lateral energy in
+    the monolayer. Now the N2 calibration target in md/accommodation.py
+    (86 meV, range 56-92). Closes the input side of P5-4; the MD run remains.
 
 - key: vandeperre2007
   cite: L. J. Vandeperre et al. (2007), "The hardness of silicon and germanium"
@@ -722,13 +729,15 @@
 
 - key: liao2015dopedsi
   cite: 'B. Liao, B. Qiu, J. Zhou, S. Huberman, K. Esfarjani & G. Chen, "Significant reduction of lattice thermal conductivity by the electron-phonon interaction in silicon with high carrier concentrations", Phys. Rev. Lett. 114, 115901 (2015)'
-  status: partial
+  status: full
   topics: [doped silicon, electron-phonon, lattice thermal conductivity]
-  findings: >
-    Negligible below ~1e18 cm-3, significant above 1e19, up to -42 % (p-type,
-    ~1e21); electronic conductivity < 1 W/mK above 1e20 (Wiedemann-Franz).
-    Basis of tracker P0-13.
   kb: ["24"]
+  findings: >
+    Read 18 Dec 2026. Fig. 4 (300 K, first principles, EPI + phonon-phonon)
+    digitised: undoped 145.8 W/mK; n-type 144.5 / 138.0 / 122.0 / 91.3 and
+    p-type 140.6 / 124.5 / 102.7 / 79.3 at 1e18 / 1e19 / 1e20 / 1e21 cm^-3,
+    i.e. -46 % p-type at 1e21 (the abstract says "up to 45 %"). The ratio now
+    scales Si's k in build_joint (schema.inputs.doped_si_factor). Closes P0-13.
 
 - key: bahrami2004gas
   cite: M. Bahrami, M. M. Yovanovich & J. R. Culham, "Thermal Joint Resistances of Conforming Rough Surfaces with Gas-Filled Gaps", J. Thermophys. Heat Transfer 18(3), 2004
@@ -753,15 +762,18 @@
 - key: mahammed2010
   cite: M. A. Mahammed, K. M. S. Abdullah & M. A. Mohammed, "Thermal joint resistance of solid material as a function of pressure and roughness", 7th Int. Conf. Heat Transfer, Fluid Mechanics and Thermodynamics (HEFAT), 2010
   url: https://repository.up.ac.za/handle/2263/49911
-  status: needed
+  status: full
   topics: [aluminium, brass, air, nonconforming, flatness, validation data]
   needed_for: P0-2 (Al joints in air with characterised surfaces)
   findings: >
-    Abstract only: aluminium and brass, nonconforming rough surfaces, air at
-    1 atm; roughness, slope, out-of-flatness and hardness measured; data
-    said to be tabulated. No full text reachable from here (the repository
-    page has no file link). Worth obtaining: it is the only lead found so far
-    with Al in air AND characterised surfaces.
+    Read 18 Dec 2026 (HEFAT 2010 pp. 455-465, supplied scan). Tables 5.1-5.2:
+    fluxmeter and specimen temperatures for brass/Al (G1, 4 loads) and Al/Al
+    (G2, 5 loads) in air at 1 atm, 25 mm flats; Table 5.4 sigma, m,
+    out-of-flatness 5-40 um, bulk hardness. Transcribed to
+    tests/benchmarks/mahammed_air.csv; their Eq. 58 reproduces the quoted
+    resistances. CMY + air gap + macro constriction: 1.06x measured, 14 % RMS
+    on 8 points (the first G1 point 1.97x); without the crown 3-6x high,
+    without the air 0.4-0.9x (KB 48). Closes P0-2. Brass/G3 grease run not used.
 
 - key: merrill2011
   cite: C. T. Merrill & S. V. Garimella, "Measurements and Prediction of Thermal Contact Resistance Across Coated Joints", Purdue CTRC, 2011
@@ -780,20 +792,24 @@
   topics: [polymer, elastic contact, Mikic elastic model, validation data]
   needed_for: P0-4 (a measured check of the elastic branch)
   findings: >
-    Polymers against metal deform elastically at the asperities, so this is
-    the natural test of the Mikic elastic branch, which no benchmark specimen
-    reaches (8 of 9 are plastic). Not read; obtain and check whether
-    specimen sigma, m, E and h(P) are tabulated.
+    Not supplied. Bahrami et al. 2006 (read) re-analyse its data and show
+    the polymer asperities deform plastically (gamma 0.23-0.38), so it would
+    not test the elastic branch after all; low priority.
 
 - key: bahrami2006polymer
   cite: M. Bahrami, M. M. Yovanovich & E. E. Marotta, "Thermal Joint Resistance of Polymer-Metal Rough Interfaces", J. Electron. Packag. 128, 2006
-  status: needed
+  status: full
   topics: [polymer, elastic contact, validation data, compilation]
   needed_for: P0-4
   findings: >
-    Located, not read (the hosting link is not reachable from here). A
-    compilation of polymer-metal data against an elastic contact model;
-    the likeliest single source of elastic-regime points.
+    Read 18 Dec 2026. Tables 1 and 3 give sigma, m, E, H_mic, k_p and t for
+    13 polymer specimens (Marotta & Fletcher; Fuller & Marotta); the h data
+    are in figures only. Its deformation analysis (Mikic's gamma = H/(E' m),
+    elastic > 3, plastic < 1/3) puts every polymer at gamma 0.17-1.78:
+    plastic or transitional, not elastic. So polymer/metal joints are NOT the
+    elastic test P0-4 needs, and Fuller & Marotta's elastic premise is
+    rejected (contact area exceeding the apparent area). P0-4 stays open:
+    hard, smooth pairs are needed (KB 48).
 
 - key: mckinzie1971
   cite: D. J. McKinzie, "Effect of Plastic Set on Thermal Conductance at Light Loading", NASA TM X-2385, 1971
@@ -806,3 +822,38 @@
     the surfaces take a plastic set. Plots only. Lesson for P0-4: an elastic
     check needs FIRST-loading data, or the unloading model (P0-10) enters.
 
+- key: milanez2003thesis
+  cite: 'F. H. Milanez, "Condutância térmica de contato a baixas pressões de interface", PhD thesis, Universidade Federal de Santa Catarina, Florianópolis (2003)'
+  status: full
+  topics: [unloading, hysteresis, SS 304, Ni 200, vacuum, validation data, truncated Gaussian]
+  findings: >
+    Read 18 Dec 2026. Appendix 3 Tables A3.1-A3.6 tabulate every point of
+    tests S1-S3 (SS 304) and N1-N3 (Ni 200): first loading, first unloading,
+    second loading and unloading, 184 points
+    (tests/benchmarks/unloading_milanez.csv). On the 58 first-unloading
+    points, Mikic's fully Gaussian unloading model reads 1.05x measured
+    (25 % RMS); the truncated version 1.29x overall, 1.04x (13 % RMS) above
+    400 kPa (KB 48). Closes P0-10.
+  kb: ["48"]
+
+- key: mikic1974
+  cite: 'B. B. Mikic, "Thermal contact conductance; theoretical considerations", Int. J. Heat Mass Transfer 17, 205-214 (1974)'
+  status: full
+  topics: [elastic contact, plastic contact, plasticity index, CMY]
+  findings: >
+    Read 18 Dec 2026. Confirms the package's elastic branch at source:
+    h_e sigma/(k m) = 1.55 (P sqrt2/(E' m))^0.94 (Eq. 23), A_elastic =
+    A_plastic / 2, and the plasticity index gamma = H/(E' tan theta),
+    elastic for gamma > 3 and plastic for gamma < 1/3 (contact/regime.py
+    uses psi = 1/gamma with the same thresholds).
+  kb: ["48"]
+
+- key: asheghi2002
+  cite: 'M. Asheghi, K. Kurabayashi, R. Kasnavi & K. E. Goodson, "Thermal conduction in doped single-crystal silicon films", J. Appl. Phys. 91, 5079 (2002)'
+  status: partial
+  topics: [doped silicon, thin films, boundary scattering]
+  findings: >
+    Read 18 Dec 2026. 3 um films, B and P doped 1e17-3e19 cm^-3, 15-300 K;
+    data in figures only, and at 300 K the film boundary scattering is mixed
+    with the doping effect. Not used for the bulk correction (Liao et al.
+    is); supports p-type reducing k more than n-type.

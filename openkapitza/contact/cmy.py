@@ -180,8 +180,9 @@ def contact_conductance_unloading(
     if z is not None and pressure.si < 4e5:
         flags.add(Code.UNLOADING, Severity.CAUTION,
                   f"Truncated-Gaussian unloading at {pressure.si / 1e3:.0f} kPa: Milanez et al. "
-                  "found it accurate above ~300-400 kPa; below, the fully Gaussian unloading "
-                  "model predicted their data better.",
+                  "found it accurate above ~300-400 kPa. On their tabulated data (KB 48) it "
+                  "reads 1.04x above 400 kPa but 1.3-1.5x high below, where the fully "
+                  "Gaussian unloading model (1.05x overall) is the better estimate.",
                   remedy="Compare with z_trunc unset (fully Gaussian unloading); the truth for "
                          "their surfaces lay nearer that one.")
     if r.at_edge:

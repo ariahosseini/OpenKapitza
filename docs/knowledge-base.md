@@ -4404,3 +4404,71 @@ resistance either way. The change is in what the package says and plans.
 Tests: `tests/test_electron_dmm.py` (range, formula, linear T, fallback,
 metal/semiconductor untouched); the agent test that expected MD for a smooth
 Al 6061 joint now expects "not needed".
+
+## 48. Papers supplied 18 Dec 2026: four items closed, two re-scoped
+
+Seven PDFs: Mahammed et al. (HEFAT 2010), Milanez's thesis (UFSC 2003), Mikic
+(1974), Bahrami, Yovanovich & Marotta (2006), Liao et al. (PRL 2015), Asheghi
+et al. (2002), Marmier et al. (1997). Notes in `docs/papers.yaml`.
+
+**P0-10 unloading: closed.** Milanez's thesis tabulates every point of the
+six tests his paper only plots (App. 3; 184 points, `unloading_milanez.csv`).
+On the 58 first-unloading points, model started from its own first-loading
+point at each test's P_max:
+
+| model | all 58 | P ≥ 400 kPa (19) |
+|---|---|---|
+| Mikic, fully Gaussian | 1.05×, 25 % RMS | 1.02×, 12 % |
+| truncated Gaussian | 1.29×, 46 % | 1.04×, 13 % |
+
+The truncated version over-predicts deep unloading by 1.3–1.5×, as the paper
+said qualitatively; the existing caution below 400 kPa now quotes it.
+Anchoring the model at the measured P_max point instead changes little
+(1.04× / 1.26×), so the error is in the unloading shape, not the start.
+
+**P0-2 Cu/Al in air: closed.** Mahammed et al. give raw temperatures for
+brass/Al (G1) and Al/Al (G2) flats in air at 1 atm, with σ, m, out-of-flatness
+(5–40 µm on 25 mm faces) and bulk hardness (`mahammed_air.csv`). Their Eq. 58
+reproduces their quoted resistances (0.2661 → 0.0744 K/W, 0.45 → 0.3145 K/W).
+Hardness from Sridhar & Yovanovich's correlation on the bulk Brinell value, as
+they did; brass and their Al enter with their own k, E, ν.
+
+| model | pred/meas |
+|---|---|
+| CMY + air gap + macro constriction (P0-9) | 0.87–1.26 on 8 points, 1.06×, 14 % RMS; first G1 point 1.97× |
+| same, vacuum | 0.37–0.92 (air carries 30–60 %) |
+| same, no flatness | 3.1–6.5× |
+
+The first G1 point (1071 N) reads 3× the resistance of the next load, a jump
+the model does not have; it is kept and reported, not dropped. This is the
+first check of the air path on a crowned metal joint, and the macro
+constriction is what makes it work.
+
+**P0-13 doped Si: closed.** Liao et al.'s Fig. 4 (300 K, first principles)
+digitised at 300 dpi: undoped 145.8 W/mK; n-type 144.5 / 138.0 / 122.0 / 91.3,
+p-type 140.6 / 124.5 / 102.7 / 79.3 at 10¹⁸ / 10¹⁹ / 10²⁰ / 10²¹ cm⁻³. The
+ratio now scales Si's k in `build_joint` (`doping_a_cm3`, new
+`doping_type_a` n/p; unstated → p-type with the n-type value as the band), and
+`DOPED_SI_CONDUCTIVITY` reports what was applied. **Bug found on the way:**
+the agent asked for `doping_a/b_cm3` but never passed them to `build_joint`,
+so the old flag could not fire from a session; fixed and tested. Asheghi et
+al. (3 µm films) were not used for the bulk correction: at 300 K their
+boundary scattering is mixed in.
+
+**P5-4 N₂ on Cu: input sourced.** Marmier et al.: measured isosteric heat of
+the N₂ monolayer on Cu(110) 88 ± 4 meV; their LJ model gives 86 meV for one
+molecule and ~32 meV of lateral energy. Calibration target 86 meV (range
+56–92) is in `PHYSISORPTION_MEV`. The MD accommodation run itself remains
+(laptop, short).
+
+**P0-4 elastic branch: stays open, re-scoped.** Bahrami et al. 2006 apply
+Mikic's plasticity index to every polymer specimen in the Marotta–Fletcher
+and Fuller–Marotta sets: γ = 0.17–1.78, plastic or transitional. Polymer/metal
+joints are therefore *not* the elastic test this item assumed, and Fuller &
+Marotta (not supplied) would not supply one either. Their data are in figures
+only. An elastic check needs hard, smooth pairs (polished ceramics, Si/Si).
+
+**Mikic 1974 confirms the elastic branch at source:** prefactor 1.55, exponent
+0.94 (Eq. 23), A_elastic = A_plastic/2, and γ = H/(E′ tan θ) with elastic above
+3 and plastic below 1/3, exactly the constants in `contact/cmy.py` and
+`contact/regime.py`.

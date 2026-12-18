@@ -104,6 +104,18 @@ PHYSISORPTION_MEV: dict[str, dict] = {
                         "Mullins & Auerbach, J. Chem. Phys. 94, 1516 (1991); "
                         "used as a transition-metal proxy"),
            "residence_300K_ps": (46.0, 57.0)},
+    # P5-4 (KB 48). Marmier et al., Surf. Sci. 383, 321 (1997): isosteric heat of
+    # the N2 monolayer on Cu(110) 88 +/- 4 meV/molecule (He-atom scattering,
+    # Arrhenius plot), which includes lateral N2-N2 attraction; their LJ model
+    # (N-Cu eps 3.27 meV, sigma 3.753 A, two sites per molecule) gives 86 meV for
+    # a single molecule (hollow site) and ~32 meV of lateral energy in the
+    # monolayer. Single-molecule target 86 meV; range from the measured heat
+    # minus that lateral share (56) to the measured heat plus its error (92).
+    "N2": {"value": 86.0, "range": (56.0, 92.0),
+           "citation": ("N2/Cu(110): Marmier, Ramseyer, Hoang, Girardet et al., Surf. Sci. "
+                        "383, 321 (1997): measured monolayer q_st 88 +/- 4 meV, model "
+                        "single-molecule 86 meV; N2 is run as a sphere (translational "
+                        "accommodation only)")},
     "He": {"value": 6.0, "range": (3.0, 10.0),
            "citation": ("He on noble metals: wells below 10 meV (Zaremba & Kohn "
                         "jellium); no Ni-specific value used -- an assumption, "

@@ -154,8 +154,10 @@ def run_continuum(
                       f"Unloading from {P_max.si / 1e6:.3g} MPa: contact conductance is "
                       f"{ratio:.2f}x the first-loading value at {inputs.pressure.si / 1e6:.3g} MPa "
                       f"(plastic branch; Mikic / Milanez et al.).",
-                      remedy="The unloading magnitudes are checked for internal consistency "
-                             "only; no tabulated unloading data were available to test them.",
+                      remedy="Checked against Milanez's tabulated unloading data (thesis "
+                             "App. 3, 58 points, SS 304 and Ni 200): fully Gaussian model "
+                             "1.05x measured, 25 % RMS; truncated model 1.04x above 400 kPa, "
+                             "1.3-1.5x high below (KB 48).",
                       ratio=ratio)
         else:
             contacts["plastic"] = contact_conductance_plastic(
