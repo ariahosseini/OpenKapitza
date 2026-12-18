@@ -857,3 +857,39 @@
     data in figures only, and at 300 K the film boundary scattering is mixed
     with the doping effect. Not used for the bulk correction (Liao et al.
     is); supports p-type reducing k more than n-type.
+
+- key: cheng2021sige
+  cite: 'Z. Cheng, R. Li, X. Yan, G. Jernigan, J. Shi, M. E. Liao, N. J. Hines, C. A. Gadre, J. C. Idrobo, E. Lee, K. D. Hobart, M. S. Goorsky, X. Pan, T. Luo & S. Graham, "Experimental observation of localized interfacial phonon modes", Nat. Commun. 12, 6901 (2021), doi:10.1038/s41467-021-27250-3 (open access)'
+  status: partial
+  topics: [Si/Ge, epitaxial, TDTR, deep neural network potential, DeePMD, measured target]
+  findings: >
+    Read 18 Dec 2026 (PMC8617064). MBE epitaxial Ge (250 nm) on Si, 300 K:
+    TDTR 244 and 236 MW/m2K on two systems; their DeePMD potential (trained
+    on AIMD of the perfect interface and of SiGe mixtures) gives 197 sharp and
+    231 with quantum correction. Added to itr_measured.csv (CHE21-1/2): the
+    first planar epitaxial Si/Ge target (Pernot's rows are dot superlattices).
+    Our Tersoff 485 +/- 20 at 16 nm is 2x this. The trained model is
+    "available from the corresponding authors upon reasonable request": the
+    most direct route to a gated Tier-2 Si/Ge potential (P4-1).
+  kb: ["48"]
+
+- key: blank2019
+  cite: 'M. Blank & L. Weber, "Towards a coherent database of thermal boundary conductance at metal/dielectric interfaces", J. Appl. Phys. 125, 095302 (2019)'
+  url: https://infoscience.epfl.ch/record/264917
+  status: needed
+  topics: [Cu/Si, Al/Si, TDTR, metal/dielectric, measured target]
+  findings: >
+    Main text open (EPFL Infoscience): Cu/Si measured on HF-dipped and
+    RF-etched Si, HF-dipped 1.5-2.5x the RF-etched value. Numbers are in
+    Supplemental Material Table 2, not in the open PDF. The only Cu/Si target
+    found; itr_measured.csv has none (P1-6).
+
+- key: hegazy1985thesis
+  cite: 'A. A. Hegazy, "Thermal Joint Conductance of Conforming Rough Surfaces: Effect of Surface Micro-Hardness Variation", PhD thesis, University of Waterloo (1985); UWSpace PDF'
+  url: https://uwspace.uwaterloo.ca/items/6ec49851-f635-4a72-8f2b-ce851bcc52d3
+  status: partial
+  topics: [benchmark, SS 304, Ni 200, Zr alloys, microhardness, vacuum]
+  findings: >
+    Open on UWSpace. Source of the headline benchmark set (taken so far via
+    Bahrami's thesis appendix); the original may hold the Zr-alloy and
+    gas-filled runs not yet used. Low priority.

@@ -195,9 +195,10 @@ class TestImport(unittest.TestCase):
 
     def test_real_layout_import(self):
         info = M.import_nims(self._xlsx(), self.out)
-        # 8 rows: 1 unusable, 1 repeats Hopkins 2010 (same paper, same value)
+        # 8 rows: 1 unusable, 1 repeats Hopkins 2010 (same paper, same value); kept counts
+        # the 10 project rows (8 Hopkins 2010, 2 Cheng 2021)
         self.assertEqual((info["imported"], info["skipped"], info["duplicates_of_project_rows"],
-                          info["kept"], info["modified"]), (6, 1, 1, 8, 1))
+                          info["kept"], info["modified"]), (6, 1, 1, 10, 1))
         recs = {r.id: r for r in M.load(str(self.out))}
         self.assertEqual(recs["NIMS-2"].interlayer, "Ti")                       # parsed
         self.assertIn("oxide", recs["NIMS-3"].interlayer)                       # SiO2 on Si
