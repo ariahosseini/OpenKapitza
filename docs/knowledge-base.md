@@ -4506,3 +4506,50 @@ for the first time.
 
 P1-6 now has measured targets for both die pairs: Al/Si (Hopkins; Blank &
 Weber) and Cu/Si 269. Converged MEAM runs remain on the cloud batch.
+
+## 50. Cloud batch results: Si/Cu, Si/Al (± TTM), incoherent Si/Ge, 64 nm Si/Ge (24–25 Dec 2026)
+
+Ran on one AWS c7a.48xlarge (on-demand, Ohio; 4 slots × 48 ranks): the four
+heavy jobs from `scripts/prepare_cloud.py` plus the r07 re-run. Wall time about
+23 h, cost about $230: the machine ran at 0.67× the cost model, which the dry run
+had already shown. Re-measured from the copied files with `md/measure.py`
+(all frames, block error). Every value is a single run, and convergence is
+untested.
+
+| Job | h_K (MW/m²K) | Measured | Verdict |
+|---|---|---|---|
+| `sicu_pp` Cu/Si, MEAM, phonons | **237 ± 9** (late half 220 ± 8) | 269 (BLA19) | 0.82–0.88×; **not at steady state** |
+| `sial_pp` Al/Si, MEAM, phonons | **471 ± 18** | 158–193 (HOP10), 363 (BLA19) | steady state plausible |
+| `sial_ttm` Al/Si, MEAM + TTM | **476 ± 25** | same | same as phonon-only |
+| `sige_incoherent` Si/Ge 25:24, Tersoff | **487 ± 5** | 236–244 (CHE21) | ~2× |
+| `r07_rerun` Si/Ge 64 nm, Tersoff | **593 ± 30** | same | relax unsettled |
+
+**Cu/Si.** This is the first MD value that lands near a measurement. The run was
+still drifting, though. Hot-reservoir power rose 32 ± 8 % across the averaging
+window, and the temperature jump rose 18 ± 5 % across the production frames
+(22.5 → 27.8 K). h_K was therefore still falling. The last four frames give
+220 ± 8, and the converged value is probably at or below that. A longer
+production run (≥ 2 ns) is needed before quoting a number. Interface
+restructuring (Cu–Si intermixing under MEAM) is the first suspect and has not
+been checked.
+
+**Al/Si: electrons change nothing measurable.** TTM 476 ± 25 against
+phonon-only 471 ± 18 is a difference of +1 ± 7 %. This is consistent with the
+small end of the published e–ph penalty (−4 to −23 %, KB §24), and the series
+band (−25 %, P1-14) is too pessimistic for this MEAM cell. MEAM Al/Si reads 2.5×
+Hopkins' oxide-free TDTR but only 1.3× Blank & Weber's 363. The measured spread
+is wider than the MD error.
+
+**Si/Ge: misfit and strain are ruled out.** The relaxed 25:24 interface is fully
+bonded: 2.3 % (Si side) and 3.8 % (Ge side) of interface-plane atoms are not
+4-coordinated (2.75 Å cutoff), against 0.8 % in the bulk. There is no
+disordered layer and no open misfit network. All three cells agree: coherent
+483 ± 20, rescaled-Ge 526 ± 34 and incoherent 487 ± 5. The 2× gap to Cheng
+2021 is the potential (Tersoff transmission), or a real interface that is
+rougher or more intermixed than the abrupt MD one, not the cell construction.
+
+**Length trend (Tersoff Si/Ge):** 483 (16 nm), 518 (32 nm), 593 ± 30 (64 nm).
+It is still rising with length, the opposite of converging toward the measurement.
+The 64 nm value carries NEMD_RELAX_UNSETTLED (the piston wall moved −0.82 Å
+after the relaxation), so it is low confidence, but the trend direction is not
+in doubt.
