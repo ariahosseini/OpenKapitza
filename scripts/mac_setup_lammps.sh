@@ -13,7 +13,8 @@
 #   brew    Homebrew on macOS 15 or newer: installs cmake, open-mpi and libomp.
 # Both need the Xcode command-line tools (Apple's compiler). Clones LAMMPS at the release tag, checks the
 # commit is the one OpenKapitza was validated against, and builds with the
-# packages the decks use: MANYBODY (Tersoff, SW), MEAM, EXTRA-FIX (ttm/thermal),
+# packages the decks use: MOLECULE, EXTRA-PAIR (water/decane films, KB 56),
+# KSPACE, QEQ (Streitz-Mintmire oxide, KB 57), MANYBODY (Tersoff, SW), MEAM, EXTRA-FIX (ttm/thermal),
 # EXTRA-COMPUTE, RIGID (fix ehex) and TALLY (compute heat/flux/virial/tally; KB 20),
 # the CPU machine-learned potentials ML-SNAP, ML-IAP (SNAP/linear; no Python) and
 # ML-PACE (ACE; cmake downloads its library from GitHub, and the build continues
@@ -85,6 +86,7 @@ common=(
   -D BUILD_MPI=yes
   -D PKG_MANYBODY=yes -D PKG_MEAM=yes -D PKG_EXTRA-FIX=yes -D PKG_EXTRA-COMPUTE=yes
   -D PKG_RIGID=yes -D PKG_TALLY=yes -D PKG_ML-SNAP=yes -D PKG_ML-IAP=yes
+  -D PKG_MOLECULE=yes -D PKG_KSPACE=yes -D PKG_EXTRA-PAIR=yes -D PKG_QEQ=yes
   -D CMAKE_PREFIX_PATH="$MPI_PREFIX"
   -D CMAKE_C_COMPILER=clang -D CMAKE_CXX_COMPILER=clang++
 )
@@ -121,7 +123,7 @@ cmake --build "$DEST/build" -j "$JOBS" > "$DEST/build.log" 2>&1 \
 LMP="$DEST/build/lmp"
 say "Checking the build"
 "$LMP" -h | grep -A6 "Installed packages" || true
-for pkg in MANYBODY MEAM EXTRA-FIX EXTRA-COMPUTE RIGID TALLY ML-SNAP ML-IAP; do
+for pkg in MANYBODY MEAM EXTRA-FIX EXTRA-COMPUTE RIGID TALLY ML-SNAP ML-IAP MOLECULE KSPACE EXTRA-PAIR QEQ; do
   grep -q -- "$pkg" <<< "$("$LMP" -h 2>/dev/null || true)" || die "package $pkg missing from the build"
 done
 mpirun --version | head -1

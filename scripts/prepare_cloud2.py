@@ -1,4 +1,8 @@
-"""Write the second cloud batch (tracker S-A, S-B, S-C, S-D) into one folder.
+"""Write the second cloud batch (tracker S-A, S-B, S-D) into one folder.
+
+Only the jobs in CLOUD and the S-D scripts are written here; everything else
+in nemd_jobs() and the S-C builds run on the Mac (scripts/prepare_mac.py,
+Aria 26 Dec). The S-C helpers below are shared with it.
 
     python3 scripts/prepare_cloud2.py ~/ok_cloud2 --potentials ~/lammps-openkapitza/potentials
         [--np 48] [--slots 4] [--core-rate 0.67] [--smoke]
@@ -67,6 +71,9 @@ SIO2_STEADY_PS, SIO2_PRODUCTION_PS = 200.0, 1000.0
 SIO2_RANKS = 32            # one build each, side by side (3 x 32 of the 192 cores)
 
 THROUGHPUT_RANKS = (24, 48, 96, 192)
+# What runs here; the rest of nemd_jobs() and S-C run on the Mac (Aria, 26 Dec:
+# scripts/prepare_mac.py).
+CLOUD = ("sa/sicu_2ns", "sb/r08_128nm")
 KAPPA_LENGTHS = (40, 80, 160, 320)   # unit cells: 21.7 / 43 / 87 / 174 nm
 
 
@@ -136,7 +143,8 @@ def sio2_estimate() -> tuple[int, int, int]:
     return glass + si, quench, nemd
 
 
-def build_sio2_script(root: Path, pots: Path, smoke: bool) -> str:
+def build_sio2_script(root: Path, pots: Path, smoke: bool, *, ranks: int = SIO2_RANKS,
+                      side_by_side: bool = True, nice: int = 0) -> str:
     lines = ["#!/usr/bin/env bash",
              "# S-C: build the Si/a-SiO2 cells on this machine, then register them.",
              "# Usage: bash sc/build_sio2.sh ~/lammps-openkapitza/build/lmp",
@@ -154,13 +162,16 @@ def build_sio2_script(root: Path, pots: Path, smoke: bool) -> str:
     for group in (first, second):
         for name, rate, bond, reuse in group:
             glass = f" --glass {reuse}/quench/glass.data" if reuse else ""
+            pre = f"nice -n {nice} " if nice else ""
+            bind = " --bind-to none" if side_by_side else ""
             lines.append(
-                f'python3 "$REPO/scripts/build_si_sio2.py" --lmp "mpirun -np {SIO2_RANKS} '
-                f'--bind-to none $LMP" --potentials "$POT" '
+                f'{pre}python3 "$REPO/scripts/build_si_sio2.py" --lmp "{pre}mpirun -np {ranks}'
+                f'{bind} $LMP" --potentials "$POT" '
                 f'--out {name} --quench-rate {rate * rate_scale:g} --bonding {bond} '
                 f'--bulk-nm {SIO2_BULK_NM:g} --cells {SIO2_CELLS}{glass}{extra} '
-                f'--timeout-h 30 > {name}.build.log 2>&1 &')
-        lines.append("wait")
+                f'--timeout-h 30 > {name}.build.log 2>&1' + (" &" if side_by_side else ""))
+        if side_by_side:
+            lines.append("wait")
     # --bind-to none: side-by-side mpiruns otherwise all bind from core 0
     # (KB 42, "four things"); the job loop does the same with slots > 1.
     text = "\n".join(lines) + "\n"
@@ -281,6 +292,8 @@ def main(argv=None) -> int:
         return atoms * steps * RATE[style] / (cores * eff) / 3600 / a.core_rate
 
     for name, spec, issue, note in nemd_jobs():
+        if name not in CLOUD:
+            continue                      # runs on the Mac (scripts/prepare_mac.py)
         spec = shorten(copy.deepcopy(spec)) if a.smoke else spec
         e = write_nemd(root / name, spec, pots)
         ranks = BIG_RANKS if name == "sa/sicu_2ns" else a.np
@@ -289,16 +302,6 @@ def main(argv=None) -> int:
         e.update(name=name, issue=issue, note=note, cores=ranks,
                  wall_hours=round(hours(e["atoms"], e["steps"], e["pair_style"], ranks), 2))
         entries.append(e)
-
-    # S-C builds and their NEMD runs
-    (root / "sc").mkdir(exist_ok=True)
-    (root / "sc" / "build_sio2.sh").write_text(build_sio2_script(root, pots, a.smoke))
-    atoms, q_steps, n_steps = sio2_estimate()
-    glass_atoms = int(atoms * 0.57)
-    h_quench = hours(glass_atoms, q_steps, "tersoff", SIO2_RANKS)
-    h_sio2 = hours(atoms, n_steps, "tersoff", a.np)
-    plan.append(("S-C glass quench 1e12 K/s (two glasses side by side, 32 ranks each)",
-                 round(h_quench, 1)))
 
     # S-D throughput and kappa
     from plan_campaign import PRESETS, base_spec
@@ -315,13 +318,10 @@ def main(argv=None) -> int:
     plan.append(("S-D throughput (machine idle, 4 short runs)", 0.3))
 
     entries.sort(key=lambda e: -e["wall_hours"])
-    # Two lanes of 96 cores: the Si/Cu run holds one for its whole length; the
-    # other takes throughput (idle machine, first), the S-C glass builds, then
-    # every other job two at a time at 48 ranks, the S-C runs and bulk k.
+    # Si/Cu holds 96 cores for its whole length; the 128 nm Si/Ge and bulk k run
+    # beside it on 48 each (throughput first, on the idle machine).
     big = sum(e["wall_hours"] for e in entries if e.get("ranks"))
-    rest = [e["wall_hours"] for e in entries if not e.get("ranks")] + \
-        [h_sio2] * len(SIO2) + [h_kappa]
-    lane = h_quench + sum(rest) / 2                     # two 48-rank jobs side by side
+    lane = max([e["wall_hours"] for e in entries if not e.get("ranks")] + [h_kappa])
     wall = 0.3 + max(big, lane)
     cost = wall * PRICE_PER_HOUR
     (root / "manifest.json").write_text(json.dumps(
@@ -329,7 +329,6 @@ def main(argv=None) -> int:
          "core_rate": a.core_rate, "estimate": {"si_cu_hours": round(big, 1),
              "other_lane_hours": round(lane, 1),
              "wall_hours": round(wall, 1), "cost_usd": round(cost),
-             "sc_quench_hours": round(h_quench, 1), "sc_nemd_hours_each": round(h_sio2, 1),
              "kappa_hours": round(h_kappa, 1)},
          "flags": [str(f) for f in flags]}, indent=2))
     (root / "RUN.md").write_text(run_md(root, a, wall, cost))
@@ -337,9 +336,6 @@ def main(argv=None) -> int:
     for e in entries:
         print(f"{e['name']:26} {e['issue']:5} {e['atoms']:8,} {e['steps'] / 1e6:6.2f} "
               f"{e['wall_hours']:6.1f}  {e['note']}")
-    for n, *_ in SIO2:
-        print(f"{'sc/' + n:26} {'S-C':5} {atoms:8,} {n_steps / 1e6:6.2f} {h_sio2:6.1f}  "
-              "after its glass is built")
     print(f"{'sd/kappa':26} {'S-D':5} {'':>8} {'':>6} {h_kappa:6.1f}  4 lengths, 48 ranks")
     for what, h in plan:
         print(f"  + {what}: ~{h} h")
@@ -351,31 +347,23 @@ def main(argv=None) -> int:
 
 
 def run_md(root: Path, a, wall: float, cost: float) -> str:
-    return f"""# Second cloud batch (S-A, S-B, S-C, S-D)
+    return f"""# Second cloud batch (S-A, S-B 128 nm, S-D throughput and bulk k)
 
 Estimate: about {wall:.0f} h on one c7a.48xlarge, about ${cost:.0f}. Set the AWS spend
-limit before launching.
+limit before launching. S-C, the 64 nm repeat, the equilibration run, S-E and S-F
+run on the Mac instead (scripts/prepare_mac.py).
 
 Run from the repository folder on the machine, with LMP=~/lammps-openkapitza/build/lmp.
-The LAMMPS build needs MANYBODY, MEAM, EXTRA-FIX (as for the first batch).
 
 1. Throughput, while the machine is idle (about 20 min):
    bash {root}/sd/throughput.sh $LMP
-2. Start the S-C builds (three 32-rank builds, about half the machine):
-   nohup bash {root}/sc/build_sio2.sh $LMP > {root}/sc/build.log 2>&1 &
-3. Start the job loop beside them with two slots, so only Si/Cu runs for now:
+2. Start the job loop: Si/Cu on {BIG_RANKS} ranks (two slots), Si/Ge 128 nm beside it:
    python3 -m openkapitza.agent
    > jobs {root}
-   > submit all local lmp=$LMP np={a.np} slots=2
-   Si/Cu runs on {BIG_RANKS} ranks and counts as two slots, so it starts alone and
-   the rest queue until step 4.
-4. When build_sio2.sh has finished (sc/build.log says "registered"), raise the loop
-   to {a.slots} slots (Si/Cu keeps two) and submit the S-C jobs:
-   > jobs {root}
-   > submit sc local slots={a.slots}
-5. Bulk k last, once only Si/Cu and at most one other job are still running:
-   nohup python3 {root}/sd/run_kappa.py "mpirun -np 48 --bind-to core $LMP" ~/lammps-openkapitza/potentials > {root}/sd/kappa.log 2>&1 &
-6. Copy {root} home, then terminate the instance.
+   > submit all local lmp=$LMP np={a.np} slots=4
+3. Bulk k beside them on the remaining cores:
+   nohup python3 {root}/sd/run_kappa.py "mpirun -np 48 --bind-to none $LMP" ~/lammps-openkapitza/potentials > {root}/sd/kappa.log 2>&1 &
+4. Copy {root} home, then terminate the instance.
 """
 
 

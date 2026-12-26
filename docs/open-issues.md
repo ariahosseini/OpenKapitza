@@ -51,7 +51,7 @@ Rough times are working time here; compute time is separate. Updated as items cl
 | S-F | Native-oxide sweep (S-8, KB §57): two 2 nm skins at 1 GPa, two 3 nm skins at 1 GPa, fused 4 nm (`scripts/prepare_oxide.py`) | written | about a day per case on the Mac; a few hours each on one cloud machine |
 | S-E | Contamination sweep (S-7, KB §56): water 3/6/10 Å, water 6 Å at 1 GPa, decane 6 Å (`scripts/prepare_contamination.py`) | written | 15–25 h on the Mac (3–6 h per water case) |
 
-**Second cloud batch (S-A to S-D):** one c7a.48xlarge, about 29 h, about $290 at the 25 Dec measured speeds; `BATCH=2 bash scripts/cloud_setup.sh`, then the folder's RUN.md. Not launched: waiting on Aria.
+**Where they run (Aria, 26 Dec):** the Mac takes S-C, S-E, S-F, the 64 nm repeat and the equilibration run (`scripts/prepare_mac.py`: one job at a time, 4 ranks, nice 10, about 110 h in all, release target March). The cloud takes Si/Cu, Si/Ge at 128 nm, throughput and bulk k (`scripts/prepare_cloud2.py`, `BATCH=2 bash scripts/cloud_setup.sh`: about 29 h, about $290). Neither is launched yet.
 
 **v2 (postponed, needs a GPU):** Tier-2 MLIPs (P4-1, P1-5), SiC/GaN.
 

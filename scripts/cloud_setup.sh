@@ -15,9 +15,9 @@
 #      in ~/ok_smoke run to the end on this machine (scripts/run_smoke.py):
 #      every deck must pass before you start the real runs
 #
-# BATCH=2 writes the second batch instead (scripts/prepare_cloud2.py, S-A to
-# S-D, into ~/ok_cloud2), smoke-tests its decks and the S-C glass build, and
-# points at its RUN.md for the order of the steps.
+# BATCH=2 writes the second batch instead (scripts/prepare_cloud2.py: Si/Cu,
+# 128 nm Si/Ge, throughput, bulk k, into ~/ok_cloud2), smoke-tests its decks,
+# and points at its RUN.md for the order of the steps.
 #
 # Environment: NP (ranks per job, default: physical cores / SLOTS), SLOTS
 # (jobs side by side, default 4), SKIP_SMOKE=1, SKIP_APT=1, JOBS_DIR, SMOKE_DIR,
@@ -139,11 +139,6 @@ if [[ "${SKIP_SMOKE:-0}" != 1 ]]; then
   "$PY" "$REPO/scripts/run_smoke.py" "$SMOKE_DIR" --lmp "$LMP" --np "$NP" --parallel "$SLOTS" \
     || die "a smoke run failed (above; details in $SMOKE_DIR/smoke_report.json). Do not start the real runs."
   if [[ "$BATCH" == 2 ]]; then
-    say "Smoke run of the S-C glass build (fast quench, about 10 minutes)"
-    bash "$SMOKE_DIR/sc/build_sio2.sh" "$LMP" > "$SMOKE_DIR/sc/build.log" 2>&1 \
-      || die "the S-C smoke build failed: $SMOKE_DIR/sc/build.log"
-    grep -q "registered: \['sc/" "$SMOKE_DIR/sc/build.log" \
-      || die "the S-C smoke build wrote no NEMD folder: $SMOKE_DIR/sc/*.build.log"
     "$PY" "$REPO/scripts/$PREP" "$JOBS_DIR" --potentials "$POT" --np "$NP" \
       --slots "$SLOTS" --force | tail -2
   else
@@ -155,7 +150,7 @@ fi
 fi
 
 if [[ "$BATCH" == 2 ]]; then
-  say "Ready. Batch 2: follow $JOBS_DIR/RUN.md (the order matters: S-C builds first)."
+  say "Ready. Batch 2: follow $JOBS_DIR/RUN.md (throughput first, on the idle machine)."
   exit 0
 fi
 cat <<EOF

@@ -23,7 +23,7 @@ Commands at any prompt:
     ingest <path>        measure finished MD (job folder, campaign, or prepared root)
                          and use its h_K in place of the DMM placeholder
     md                   list ingested MD results;  md clear  to drop them
-    submit <jobs|plan|all> [local|slurm] [lmp=PATH] [np=N] [slots=K]
+    submit <jobs|plan|all> [local|slurm] [lmp=PATH] [np=N] [slots=K] [nice=10]
                          submit prepared jobs ('plan' = the ones this joint needs)
     jobs [DIR]           poll once: status, diagnosis of failures, finished jobs
                          ingested automatically; DIR attaches an existing job folder
@@ -418,7 +418,7 @@ class Session:
 
     def _submit(self, words: list[str]) -> str:
         from .jobs import JobError
-        backend, lmp, launcher, names, slots = None, None, "", [], None
+        backend, lmp, launcher, names, slots, nice = None, None, "", [], None, 0
         for w in words:
             if w in ("local", "slurm"):
                 backend = w
@@ -426,12 +426,17 @@ class Session:
                 lmp = _path(w[4:])
             elif w.startswith("np="):
                 launcher = f"mpirun -np {int(w[3:])}"
+            elif w.startswith("nice="):
+                nice = int(w[5:])
             elif w.startswith("slots="):
                 slots = int(w[6:])
                 if slots < 1:
                     raise FieldError("slots= takes a whole number >= 1")
             else:
                 names.append(w)
+        if nice:
+            # lower CPU priority, so the machine stays responsive while jobs run
+            launcher = f"nice -n {nice} {launcher}".strip()
         if not names:
             raise FieldError("which jobs? 'submit plan', 'submit all', or job names "
                              "('jobs' lists them)")

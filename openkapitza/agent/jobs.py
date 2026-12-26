@@ -250,7 +250,7 @@ class JobBook:
         if slots is not None:
             self.config["local_slots"] = int(slots)
         lw = self.config.get("launcher", "")
-        if self.local_slots > 1 and lw.startswith("mpirun") and "bind-to" not in lw:
+        if self.local_slots > 1 and "mpirun" in lw and "bind-to" not in lw:
             # side-by-side mpiruns each pin their ranks from core 0 by default, so
             # they would share the same cores; let the OS spread them instead
             self.config["launcher"] = lw + " --bind-to none"
