@@ -941,3 +941,34 @@
     slope 0.186 (AFM) vs 0.033-0.074 (stylus) on the smooth CrN.
   kb: ["52"]
 
+- key: polonsky1999bem
+  cite: 'I. A. Polonsky & L. M. Keer, "A numerical method for solving rough contact problems based on the multi-level multi-summation and conjugate gradient techniques", Wear 231, 206-219 (1999)'
+  status: partial
+  topics: [boundary element, rough contact, conjugate gradient]
+  used_for: contact/bem.py (constrained CG for frictionless elastic contact)
+  kb: [53]
+  findings: >
+    Constrained conjugate-gradient iteration for p >= 0, gap >= 0 at fixed
+    load; we implement it with FFT convolution on a periodic grid. Checked
+    against the Westergaard wavy-surface solution.
+- key: barber2003bounds
+  cite: 'J. R. Barber, "Bounds on the electrical resistance between contacting elastic rough bodies", Proc. R. Soc. Lond. A 459, 53-66 (2003)'
+  status: partial
+  topics: [contact stiffness, conductance analogy, elastic contact]
+  used_for: contact/bem.py (h_c = (k_s/E*) * incremental stiffness)
+  kb: [53]
+  findings: >
+    For elastic half-spaces the incremental normal stiffness and the
+    conductance of the contact obey the same boundary-value problem, so
+    h_c follows from -dp/du_bar exactly, with no asperity model.
+- key: garciapoulin2019ceramic
+  cite: 'M. Garcia-Poulin & M. Bahrami, "Thermal contact resistance at rough ceramic-metallic joints" (2019)'
+  status: partial
+  url: https://www.sfu.ca/~mbahrami/pdf/2019/
+  topics: [ceramic contact, AlN, alumina, SS304, vacuum]
+  used_for: searched as elastic validation data (P0-4); not usable
+  kb: [53]
+  findings: >
+    Polished AlN and Al2O3 against SS304: the steel deforms plastically
+    (gamma 0.19-0.22) and the conductance is only in figures, so it is not
+    the hard, smooth elastic test.

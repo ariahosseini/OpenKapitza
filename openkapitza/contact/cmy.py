@@ -241,6 +241,17 @@ def contact_conductance_elastic(
         xi=group,
     )
 
+    flags.add(
+        Code.AREA_FRACTION_MODEL,
+        Severity.INFO,
+        "Mikic's elastic h_c checked against an exact elastic contact solution "
+        "(boundary elements, knowledge base 53): 1.0-1.7x too high on Gaussian and "
+        "as-grown surfaces, but 1.1-3.5x too LOW on polished surfaces whose peaks are "
+        "truncated (negative height skew).",
+        remedy="For a polished hard pair, read the elastic h_c as a lower bound, or run "
+               "contact.bem.elastic_conductance on a measured map.",
+    )
+
     inputs = [k_s, sigma_eff, m_eff, pressure, E_eff]
     group_q = make_derived(group, unit="-", inputs=inputs, name="elastic_group")
     return ContactResult(

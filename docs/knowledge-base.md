@@ -4761,3 +4761,68 @@ Still untested: an engineering metal finish (ground, lapped, bead-
 blasted) with σ in the 0.1–1 µm CMY range, where the band is 0.8 mm wide. The
 Surface-Topography Challenge CrN set (Pradhan et al., Tribol. Lett. 73, 110
 (2025)) is the next candidate.
+
+## 53. Elastic branch checked against an exact elastic contact solver (P0-4, 26 Dec 2026)
+
+**Why a numerical reference.** Measured thermal contact data in the elastic
+regime on hard, smooth pairs are scarce. The searches of 7 Nov, 18 Dec and
+26 Dec found none tabulated: Garcia-Poulin & Bahrami 2019 (polished AlN and
+Al₂O₃ on SS304) are plastic on the steel side (γ 0.19–0.22) and give the data only
+in figures; Bahrami, Yovanovich & Culham 2005 and Milanez et al. 2003 are
+metals near the elastic–plastic boundary; Mikic & Rohsenow 1966 (MIT HTL
+TR-041) is plastic. For purely elastic half-spaces, however, the conductance
+follows exactly from the mechanics (Barber, Proc. R. Soc. A 459, 2003):
+h_c = (k_s/E*)·(−dp/dū). So an exact elastic contact solution is a reference
+for Mikic's correlation on any surface.
+
+**Solver** (`contact/bem.py`): periodic FFT boundary elements, Polonsky–Keer
+constrained conjugate gradient (Wear 231, 1999), stiffness by a centred
+difference of the mean gap. Checks (`tests/test_bem.py`): Westergaard wavy
+contact width exact to one pixel; h_c changes < 0.3 % from 256² to 1024² for
+the same surface at 8 px per shortest wavelength; h_c ∝ k_s/E*.
+
+**Synthetic Gaussian self-affine surfaces** (512², λ_s = 8 px, 4 seeds each,
+p/(E*·∇h_rms) = 10⁻³–3×10⁻², real area 0.3–7 %). Ratio is BEM h_c ÷ Mikic h_c
+with σ and m (mean absolute profile slope) taken from the same map:
+
+| H | q_r/q_L | BEM ÷ Mikic over the four loads | area ÷ Mikic group |
+|---|---|---|---|
+| 0.5 | 2 | 0.63, 0.65, 0.74, 0.83 | 0.88–0.93 |
+| 0.5 | 8 | 0.95, 0.88, 0.83, 0.83 | 0.96–1.11 |
+| 0.8 | 2 | 0.85, 0.59, 0.68, 0.77 | 0.86–0.89 |
+| 0.8 | 8 | 0.96, 0.90, 0.83, 0.83 | 0.94–1.07 |
+
+Mikic over-predicts by 5–40 % (typically ~20 %), and the BEM load exponent
+is close to 1 where Mikic has 0.94. Its real-area group √2P/(mE′) is within
+15 % of the BEM area. The scatter (±0.1 at the lightest load) is from the few
+contacts in one map.
+
+**Measured maps** (AFM maps from KB §52, plane-fitted, mirrored to periodic,
+≤ 512²; the 2× coarser grid changes the ratio by < 0.05 except as noted):
+
+| Map | σ, m | skew | BEM ÷ Mikic | area ÷ group |
+|---|---|---|---|---|
+| UNCD 10 µm | 14 nm, 0.117 | +0.55 | 0.63–0.65 | 1.05–1.13 |
+| UNCD 25 µm | 12 nm, 0.069 | +0.57 | 0.58 | 1.04–1.12 |
+| NCD 5 µm | 106 nm, 0.43 | +0.32 | 0.72–0.82 | 0.96–1.02 |
+| MCD 5 µm | 116 nm, 0.38 | +0.21 | 0.90–1.01 | 1.13–1.21 |
+| polished UNCD 5 µm | 1.9 nm, 0.023 | −0.75 | 1.13–1.21 | 3.4–4.1 |
+| polished UNCD 5 µm | 12 nm, 0.028 | −0.67 (max 1.5 σ) | 2.0–3.5 (coarse 2.2–3.9) | 2.3–3.0 |
+
+Optical maps (CrN, Inconel) were not used: their height spikes (kurtosis
+> 600) stall the solver and would need despiking first.
+
+**Conclusions.**
+1. On Gaussian and as-grown (positively skewed) surfaces Mikic's elastic
+   correlation is within 0.58–1.0× of the exact elastic result: it
+   over-predicts h_c by up to 1.7×, typically 1.2×. That bias is now stated with the
+   elastic branch.
+2. On polished surfaces (negative skew, peaks truncated at 1.5–3 σ) it
+   **under-predicts by 1.1–3.5×**, and the real area by 2–4×. This is the
+   elastic version of the truncated-Gaussian effect (P0-7, KB 8.1): with no
+   tall-asperity tail, load spreads over many plateaus. For polished hard pairs,
+   the Mikic number is a lower bound.
+3. This is a check of the correlation against exact elastic mechanics, not
+   against a thermal measurement: the half-space model, the composite-surface
+   reduction and the absence of adhesion are shared by both. A measured
+   elastic data set (polished ceramics or Si/Si in vacuum) is still wanted.
