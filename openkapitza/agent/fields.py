@@ -203,7 +203,7 @@ FIELDS: list[Field] = [
           default_reason="estimated from roughness and flagged"),
     Field("topography_a", "No slope for surface A: do you have a measured profile or "
           "height map of it as a file (profilometer, optical profiler or AFM export: "
-          "text/CSV columns or .npy)? Give its path, or leave blank to estimate the slope.",
+          "text/CSV columns or .npy)? Give its path (several maps: comma-separated, which is better), or leave blank to estimate the slope.",
           "From the file's spectrum the roughness and slope a stylus profilometer would "
           "report are computed, the pair the contact model was calibrated on. This fixes "
           "the main error of AFM and optical slopes, which read several times too high.",

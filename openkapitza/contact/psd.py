@@ -321,6 +321,19 @@ class StylusEquivalent:
     height_extrapolated: float
     m_upper: float | None = None    # with a roll-off-free (power-law) low end: upper bound
     sigma_upper: float | None = None
+    m_each: tuple[float, ...] = ()  # per-map slopes when several maps were combined
+    sigma_each: tuple[float, ...] = ()
+
+    @property
+    def n_maps(self) -> int:
+        return max(len(self.m_each), 1)
+
+    @property
+    def m_spread(self) -> float:
+        """Largest over smallest per-map slope (1.0 for a single map)."""
+        if len(self.m_each) < 2 or min(self.m_each) <= 0:
+            return 1.0
+        return max(self.m_each) / min(self.m_each)
 
     @property
     def slope_ratio(self) -> float:
@@ -474,6 +487,76 @@ def stylus_equivalent(psd: ProfilePSD, flags: FlagSet | None = None, *,
             f"floor, tip artefacts or a periodic finish).",
             remedy="Check the high-q end of the PSD for a noise floor and trim it.",
             hurst=H)
+    return res
+
+
+# Validation (KB 52): clean maps >= 20 um land within 1.1-1.6x of the stylus
+# slope, but single AFM maps of the same sample scatter 0.1-3.6x from scan
+# processing and drift, which no single spectrum can reveal.
+MULTI_MAP_SPREAD_WARN = 2.0
+
+
+def stylus_equivalent_multi(psds, flags: FlagSet | None = None, *,
+                            band: StylusBand | None = None, side: str = "",
+                            instrument: str | None = None) -> StylusEquivalent:
+    """Stylus-equivalent (sigma, m) from one or more maps of the same surface.
+
+    All maps go through one band (given, or the ISO band most of them choose).
+    Maps whose band slope is almost all extrapolated are dropped when others
+    remain. The result is the map with the median slope, with the per-map
+    values, their spread and an uncertainty widened to cover them. A single
+    map is flagged: on real data one map can be off by 3x for reasons its
+    spectrum does not show.
+    """
+    flags = flags if flags is not None else FlagSet()
+    psds = list(psds) if isinstance(psds, (list, tuple)) else [psds]
+    if not psds:
+        raise ValueError("no topography given")
+    if len(psds) == 1:
+        res = stylus_equivalent(psds[0], flags, band=band, side=side, instrument=instrument)
+        flags.add(
+            Code.SLOPE_FROM_PSD, Severity.CAUTION,
+            f"Surface {side}: the slope comes from a single map. On real surfaces "
+            f"measured both ways, single AFM maps differed from the stylus slope by "
+            f"0.1-3.6x (scan processing, drift, tip), while clean maps of 20 um or "
+            f"more agreed within 1.1-1.6x; one map cannot tell which case it is.",
+            remedy="Give two or more maps from different sites, ideally from two "
+                   "instruments (e.g. AFM and optical), so their spread can be checked.",
+            side=side, n_maps=1)
+        return res
+    if band is None:
+        from collections import Counter
+        bands = [stylus_equivalent(p, None).band for p in psds]
+        band = Counter(bands).most_common(1)[0][0]
+    trial = [stylus_equivalent(p, FlagSet(), band=band) for p in psds]
+    keep = [i for i, r in enumerate(trial) if r.slope_extrapolated < 0.95] or list(range(len(psds)))
+    dropped = len(psds) - len(keep)
+    ms = np.array([trial[i].m.si for i in keep])
+    pick = keep[int(np.argsort(ms)[(len(keep) - 1) // 2])]
+    res = stylus_equivalent(psds[pick], flags, band=band, side=side, instrument=instrument)
+    m_each = tuple(float(trial[i].m.si) for i in keep)
+    s_each = tuple(float(trial[i].sigma.si) for i in keep)
+    half = (max(m_each) - min(m_each)) / 2
+    res.m = res.m.with_(uncertainty=math.hypot(res.m.uncertainty or 0.0, half),
+                        note=(res.m.note or "") + f"; median of {len(keep)} maps "
+                        f"(m {min(m_each):.3g}-{max(m_each):.3g})")
+    hs = (max(s_each) - min(s_each)) / 2
+    res.sigma = res.sigma.with_(uncertainty=math.hypot(res.sigma.uncertainty or 0.0, hs))
+    res.m_each, res.sigma_each = m_each, s_each
+    spread = res.m_spread
+    sev = Severity.WARNING if spread > MULTI_MAP_SPREAD_WARN else Severity.INFO
+    flags.add(
+        Code.SLOPE_FROM_PSD, sev,
+        f"Surface {side}: slope from {len(keep)} maps, median m = {res.m.si:.3g}, "
+        f"range {min(m_each):.3g}-{max(m_each):.3g} ({spread:.1f}x)."
+        + (f" {dropped} map(s) too short for the band were left out." if dropped else "")
+        + (" The maps disagree by more than 2x, so at least one is unreliable "
+           "(processing, drift or an unrepresentative site); h_c carries that range."
+           if sev > Severity.INFO else ""),
+        remedy=("Check the outlying maps' processing (plane or line flattening removes "
+                "long-wavelength power), or add a map from a second instrument."
+                if sev > Severity.INFO else None),
+        side=side, n_maps=len(keep), m_spread=spread)
     return res
 
 

@@ -118,7 +118,9 @@ class Intake:
                 kw["slope_instrument"] = a["slope_instrument"]
             for k in ("topography_a", "topography_b"):
                 if a.get(k):
-                    kw[k] = str(Path(a[k]).expanduser())
+                    paths = [x.strip() for x in str(a[k]).replace(";", ",").split(",")
+                             if x.strip()]
+                    kw[k] = [str(Path(x).expanduser()) for x in paths]
             if a.get("topography_a") or a.get("topography_b"):
                 kw["topography_dx_um"] = a.get("topography_dx_um")
                 kw["topography_height_unit"] = a.get("topography_height_unit", "um")

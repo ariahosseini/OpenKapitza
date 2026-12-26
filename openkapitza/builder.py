@@ -104,7 +104,8 @@ def build_joint(
     Al have no published c1/c2 at all (knowledge base 12.11).
 
     `topography_*` is a side's measured profile or height map (a file path for
-    `contact.psd.load_topography`, or a `ProfilePSD`). Its spectrum is passed
+    `contact.psd.load_topography`, a `ProfilePSD`, or a list of them for several maps
+    of the same surface: median slope, spread flagged). Its spectrum is passed
     through the ISO stylus band to give the stylus-equivalent sigma and slope
     CMY was calibrated on (P0-12, KB 52). Numbers given explicitly win: a
     measured `sigma_*_um` is kept and only the slope is taken from the
@@ -153,11 +154,13 @@ def build_joint(
     def topo(source, side: str):
         if source is None:
             return None
-        from .contact.psd import ProfilePSD, load_topography, stylus_equivalent
-        psd = source if isinstance(source, ProfilePSD) else load_topography(
-            source, dx_um=topography_dx_um, height_unit=topography_height_unit,
-            length_unit=topography_length_unit)
-        return stylus_equivalent(psd, flags, side=side.upper(), instrument=slope_instrument)
+        from .contact.psd import ProfilePSD, load_topography, stylus_equivalent_multi
+        srcs = source if isinstance(source, (list, tuple)) else [source]
+        psds = [s if isinstance(s, ProfilePSD) else load_topography(
+            s, dx_um=topography_dx_um, height_unit=topography_height_unit,
+            length_unit=topography_length_unit) for s in srcs]
+        return stylus_equivalent_multi(psds, flags, side=side.upper(),
+                                       instrument=slope_instrument)
 
     topo_a, topo_b = topo(topography_a, "a"), topo(topography_b, "b")
     for sig, t, side in ((sigma_a_um, topo_a, "a"), (sigma_b_um, topo_b, "b")):

@@ -12,6 +12,7 @@ from openkapitza.agent.intake import Intake
 from openkapitza.contact.psd import (
     MEAN_ABS_OVER_RMS, StylusBand, band_moments, iso_band_for_Ra, load_topography,
     psd_from_map, psd_from_profiles, psd_from_table, self_affine_psd, stylus_equivalent,
+    stylus_equivalent_multi,
 )
 from openkapitza.schema import FlagSet, Provenance, Severity
 from openkapitza.schema.flags import Code
@@ -138,6 +139,53 @@ class Bounds(unittest.TestCase):
         self.assertTrue(any("not usable" in x.message for x in f.flags))
 
 
+class Multi(unittest.TestCase):
+    def maps(self):
+        return [psd_from_profiles(synth_profiles(TRUE, 2000, 20e-9, 16, seed=k), 20e-9)
+                for k in (1, 2, 3)]
+
+    def test_single_map_is_flagged(self):
+        f = FlagSet()
+        r = stylus_equivalent_multi(self.maps()[:1], f, band=STYLUS)
+        self.assertEqual(r.n_maps, 1)
+        self.assertTrue(any(x.context.get("n_maps") == 1 and x.severity == Severity.CAUTION
+                            for x in f.flags))
+
+    def test_consistent_maps_give_median_and_small_spread(self):
+        f = FlagSet()
+        r = stylus_equivalent_multi(self.maps(), f, band=STYLUS)
+        m_true = TRUE_BAND["slope_rms"] * MEAN_ABS_OVER_RMS
+        self.assertEqual(r.n_maps, 3)
+        self.assertLess(r.m_spread, 1.3)
+        self.assertAlmostEqual(r.m.si / m_true, 1.0, delta=0.15)
+        self.assertEqual(r.m.si, sorted(r.m_each)[1])
+        spread = [x for x in f.flags if x.context.get("n_maps") == 3]
+        self.assertEqual(spread[0].severity, Severity.INFO)
+
+    def test_disagreeing_maps_warn_and_widen_uncertainty(self):
+        ms = self.maps()
+        flat = psd_from_table(ms[0].q, ms[0].C * 0.05)       # an over-flattened map
+        f = FlagSet()
+        r = stylus_equivalent_multi([ms[0], ms[1], flat], f, band=STYLUS)
+        self.assertGreater(r.m_spread, 2.0)
+        self.assertTrue(any(x.context.get("n_maps") == 3 and x.severity == Severity.WARNING
+                            for x in f.flags))
+        self.assertGreater(r.m.uncertainty, 0.3 * r.m.si)
+
+    def test_too_short_maps_are_dropped(self):
+        short = psd_from_profiles(synth_profiles(TRUE, 1000, 1e-9, 16), 1e-9)
+        f = FlagSet()
+        r = stylus_equivalent_multi(self.maps()[:2] + [short], f, band=STYLUS)
+        self.assertEqual(r.n_maps, 2)
+        self.assertTrue(any("left out" in x.message for x in f.flags))
+
+    def test_builder_takes_a_list(self):
+        f = FlagSet()
+        j = build_joint("SS304", "SS304", sigma_a_um=0.5, sigma_b_um=0.5, pressure_MPa=1,
+                        temperature_K=300, topography_a=self.maps(), slope_b=0.1, flags=f)
+        self.assertEqual(j.surface_a.m.provenance, Provenance.COMPUTED)
+
+
 class Files(unittest.TestCase):
     def setUp(self):
         self.d = Path(tempfile.mkdtemp())
@@ -233,7 +281,7 @@ class Agent(unittest.TestCase):
         it.set("slope_b", "0.1")
         it.set("slope_instrument", "afm")
         kw = it.build_kwargs()
-        self.assertEqual(kw["topography_a"], str(d / "a.npy"))
+        self.assertEqual(kw["topography_a"], [str(d / "a.npy")])
         self.assertEqual(kw["slope_instrument"], "afm")
         j = build_joint(**kw)
         self.assertEqual(j.surface_a.m.provenance, Provenance.COMPUTED)

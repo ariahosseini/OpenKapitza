@@ -4746,6 +4746,13 @@ brkvb, nx6qs, yx68s, 2t94p, 66ke3, v36zj, gk6rh, 9mvps, c3dby).
    2–4×**, probably from optical spikes and dropouts at steep porous walls. The
    10× maps are 1.4–2.4×.
 
+**Multi-map rule, built 26 Dec (`stylus_equivalent_multi`).** Each side can take
+several maps. They go through one band; maps with ≥ 95 % of the slope
+extrapolated are dropped; the median-slope map is used and the half-range is
+added to the uncertainty. One map raises CAUTION; a spread > 2× raises WARNING.
+On the real sets: C53's ten AFM maps 0.40× ± 1.7 with a 32× spread (WARNING),
+C53 confocal 1.57× (1.0× spread), A54 optical 1.10×, sinusoid AFM 1.16×.
+
 The honest summary is that the model removes the instrument-bandwidth error,
 which is the large and systematic part. It does not remove instrument and
 processing artefacts, which leave a factor of about 1.5–3 on typical data.
