@@ -972,3 +972,20 @@
     Polished AlN and Al2O3 against SS304: the steel deforms plastically
     (gamma 0.19-0.22) and the conductance is only in figures, so it is not
     the hard, smooth elastic test.
+- key: aikawa1994si3n4
+  cite: 'T. Aikawa & W. O. Winer, "Thermal contact conductance across Si3N4-Si3N4 contact", Wear 177, 25-32 (1994), doi:10.1016/0043-1648(94)90114-7'
+  status: full
+  topics: [ceramic contact, silicon nitride, vacuum, elastic regime, flatness]
+  used_for: tests/benchmarks/si3n4_aikawa1994.csv, tests/test_si3n4.py (P0-4)
+  kb: [53]
+  findings: >
+    Sintered Si3N4 pairs, vacuum, 0.1-11 MPa; profile moments in Table 2,
+    conductance only in figures (digitised). Semi-fine pairs sit between the
+    CMY and Mikic branches; the fine pair is far below the flat-face elastic
+    prediction with h ~ P^1.2, consistent with out-of-flatness. m0 and Ra in
+    Table 2 disagree; both are tried. No flatness reported.
+- key: prasher2006pressed
+  cite: 'R. S. Prasher & P. E. Phelan, "Microscopic and macroscopic thermal contact resistances of pressed mechanical contacts", J. Appl. Phys. 100, 063538 (2006), doi:10.1063/1.2353704'
+  status: needed
+  topics: [Cu/Si, pressed contact, ballistic constriction, Kapitza]
+  needed_for: an end-to-end Cu/Si check (contact spots plus Kapitza term)

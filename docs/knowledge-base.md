@@ -4826,3 +4826,39 @@ Optical maps (CrN, Inconel) were not used: their height spikes (kurtosis
    against a thermal measurement: the half-space model, the composite-surface
    reduction and the absence of adhesion are shared by both. A measured
    elastic data set (polished ceramics or Si/Si in vacuum) is still wanted.
+
+### 53.1 Measured check: Si₃N₄ on Si₃N₄ in vacuum (Aikawa & Winer 1994)
+
+The first measured hard-pair data set (Wear 177, 25–32; supplied by Aria,
+digitised from Figs. 3–4 into `tests/benchmarks/si3n4_aikawa1994.csv`).
+Sintered Si₃N₄ disks, 25.4 mm, vacuum, 360–370 K, 0.1–11 MPa, first loading.
+E′ = 164.5 GPa, H = 14.7 GPa (bulk Vickers), k = 28 W/mK. Combined m from the
+paper's profile moments m₂ (10 mm stylus traces). σ is uncertain: the paper's
+m₀ gives 1.6–5× the σ that its Rₐ implies (Rₐ/0.8), so both are used.
+
+| Pairs | ψ = E′m/H | regime | measured ÷ CMY | measured ÷ Mikic | log-log slope |
+|---|---|---|---|---|---|
+| A, B, C semi-fine (σ 0.38–0.78 µm, m 0.11–0.12) | 1.26–1.38 | transition (both) | 1.16–1.42 (Rₐ σ), 1.73–2.05 (m₀ σ) | 0.78–0.94 (Rₐ σ), 1.17–1.48 (m₀ σ) | 0.67–0.84 |
+| D fine (σ 0.018–0.094 µm, m 0.013) | 0.15 | elastic | 0.57 (Rₐ), 3.1 (m₀) | **0.05 (Rₐ), 0.26 (m₀)** | 1.22 |
+
+(geometric means over each set's points.)
+
+**Semi-fine:** the measurements lie between the two branches the tool reports
+in the transition band, nearer Mikic. With the Rₐ-based σ, Mikic is 1.06–1.28×
+high, the same bias as against the elastic BEM (§53).
+
+**Fine (the elastic case):** the flat-face Mikic prediction is 4–20× too high,
+and h rises as P^1.22. Slopes above 1 are the signature of a macro-contact
+that grows with load. The paper gives no flatness, but a combined flatness of
+1.1 µm (fitted; typical of a lapped 25 mm disk) in this package's macro model
+(Bahrami 2004) brings Mikic plus R_L within 1.8× rms of every point (CMY plus
+R_L with 0.6 µm: 1.4×). For σ ~ 10–100 nm, conforming flats would need a
+flatness within 0.05–3 µm, which few real faces meet. **Change:** with no
+flatness given and combined σ < 0.1 µm, `FLATNESS_ASSUMED` is now a WARNING
+saying h_c is an upper bound (`contact/macro.py`, `SMOOTH_SIGMA`).
+
+**Limits of this check.** It uses one paper, digitised from figures. The
+semi-fine set is in the transition band, not purely elastic. The fine set is
+elastic, but its result depends on a flatness the paper does not report. The
+authors attribute some irreversibility to a soft surface oxide. A hard-pair set
+that reports flatness is still wanted.

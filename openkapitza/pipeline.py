@@ -241,7 +241,7 @@ def run_continuum(
     first = branches.get("plastic") or next(iter(branches.values()))
     R_rest = first.R_constriction.si + first.R_kapitza.si
     macro_flags(macro, R_rest, inputs.clamping, inputs.flatness is not None,
-                not inputs.is_vacuum, flags)
+                not inputs.is_vacuum, flags, sigma_eff=sigma_eff.si)
 
     result = JointResult(
         inputs=inputs, flags=flags, hardness=hardness, regime=regime,

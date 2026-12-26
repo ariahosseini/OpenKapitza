@@ -107,6 +107,12 @@ class Pipeline(unittest.TestCase):
         f = next(x for x in r.flags.flags if x.code == Code.FLATNESS_ASSUMED)
         self.assertEqual(f.severity, Severity.INFO)
 
+    def test_very_smooth_faces_without_flatness_warn(self):
+        r = self._run(sigma_a_um=0.02, sigma_b_um=0.02, slope_a=0.01, slope_b=0.01)
+        f = next(x for x in r.flags.flags if x.code == Code.FLATNESS_ASSUMED)
+        self.assertEqual(f.severity, Severity.WARNING)
+        self.assertIn("upper bound", f.remedy)
+
     def test_bolted_without_flatness_warns(self):
         r = self._run(clamping="bolted")
         self.assertIn(Code.CLAMP_BOLTED, r.flags.codes())
