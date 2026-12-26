@@ -137,8 +137,16 @@ def crowned_gap_conductance(k_g: float, Y: float, M: float, rho: float, a_L: flo
     return (inner + outer) / (b_L * b_L)
 
 
+# Below this combined roughness, "conforming" needs a flatness of < 3-30 sigma,
+# i.e. sub-micron: few real faces meet it. Fine-ground Si3N4 pairs (sigma
+# ~0.02-0.1 um) measured 4-20x below the flat-face elastic prediction, with
+# h rising as P^1.2, the signature of a growing macro-contact (KB 53).
+SMOOTH_SIGMA = 0.1e-6
+
+
 def macro_flags(result: MacroResult | None, R_rest: float, clamping: str | None,
-                flatness_given: bool, gas: bool, flags: FlagSet) -> None:
+                flatness_given: bool, gas: bool, flags: FlagSet,
+                sigma_eff: float | None = None) -> None:
     """Explain the macro term, or its absence, in the joint's own terms.
 
     R_rest is the rest of the solid path on the apparent-area basis (m^2K/W).
@@ -164,7 +172,22 @@ def macro_flags(result: MacroResult | None, R_rest: float, clamping: str | None,
     if result is None:
         if flatness_given:
             return
-        sev = Severity.CAUTION if clamping == "bolted" else Severity.INFO
+        smooth = sigma_eff is not None and sigma_eff < SMOOTH_SIGMA
+        sev = (Severity.WARNING if smooth
+               else Severity.CAUTION if clamping == "bolted" else Severity.INFO)
+        if smooth:
+            flags.add(Code.FLATNESS_ASSUMED, sev,
+                      f"No out-of-flatness given, and the faces are very smooth "
+                      f"(combined sigma {sigma_eff * 1e9:.3g} nm): conforming flats would need "
+                      f"a flatness within about {3 * sigma_eff * 1e6:.2g}-"
+                      f"{30 * sigma_eff * 1e6:.2g} um, which few real faces meet. On "
+                      f"fine-ground Si3N4 pairs the flat-face prediction was 4-20x above the "
+                      f"measured h (knowledge base 53).",
+                      remedy="Give flatness_um and the joint size (a lapped face is typically "
+                             "0.3-2 um out of flat over 25 mm). Until then treat h_c as an "
+                             "upper bound.",
+                      sigma=sigma_eff)
+            return
         flags.add(Code.FLATNESS_ASSUMED, sev,
                   "No out-of-flatness given: the joint is treated as conforming flats "
                   "(whole face in contact, only asperities limit heat flow).",

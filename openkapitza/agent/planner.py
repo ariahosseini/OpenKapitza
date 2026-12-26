@@ -132,6 +132,14 @@ def plan(result, md_used=None) -> Plan:
             md, why = "recommended", (f"the interface term could move the answer by "
                                       f"{span:.0%} and rests on a DMM placeholder")
 
+    kap = getattr(result, "kapitza", None)
+    if md_used is None and result.stack is None and kap is not None \
+            and str(kap.source).startswith("edmm"):
+        # S-4: electrons carry the heat across a metal/metal face. Phonon MD is the
+        # wrong tool whatever the share; the estimate and its band are stated instead.
+        md, why = "not needed", (f"metal/metal contact: electrons carry the heat across "
+                                 f"(h_K ≈ {kap.h_K.si / 1e9:.1g} GW/m²K, electronic estimate); "
+                                 f"phonon MD does not apply. Before this rule, {why}")
     if md_used is not None:
         conv = {True: "converged", False: "not converged", None: "single run"}[md_used.converged]
         md, why = "in use", (f"h_K = {md_used.h_K / 1e6:.4g} ± {md_used.uncertainty / 1e6:.3g} "

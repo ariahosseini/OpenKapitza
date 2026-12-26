@@ -155,6 +155,11 @@ Every field, with its unit (other units are accepted and converted: `0.0008 mm`,
 | `pressure_MPa` | MPa | always (required for bare) | 0.2 for fills (unused by the stack) |
 | `sigma_a_um`, `sigma_b_um` | µm, RMS (Rq ≈ 1.25 Ra) | bare | — |
 | `slope_a`, `slope_b` | – (profilometer Δa) | bare, optional | estimated from roughness (flagged) |
+| `topography_a`, `topography_b` | path to a profile or height-map file (2 columns x, z; 1 column z; matrix; `.npy`); several maps comma-separated (recommended: median slope, spread reported, one map is flagged CAUTION) | bare, when that side's slope is blank | none: slope estimated from roughness. With a file, the slope is the stylus-equivalent one from its spectrum (KB 52) |
+| `topography_dx_um` | µm, sample spacing / pixel size | with a 1-column or map file | read from a 2-column file |
+| `topography_height_unit` | um / nm / m / mm | with a file | um |
+| `contact_map` | path@pixel_um of a 2-D height map | with a topography file | none: Mikic alone. With a map, an elastic pair's h_c is Mikic times the map's exact-elastic correction (KB 55) |
+| `topography_combine` | median / stitch | with several files | median: maps of one instrument, median slope; stitch: spectra of different instruments joined into one (KB 54) |
 | `slope_instrument` | stylus / optical / afm / unknown | when a slope is given | unknown (no flag); optical or AFM is flagged as likely over-predicting h_c (KB 24) |
 | `medium` | vacuum / air / N2 / He / Ar / H2 | bare | air |
 | `gas_pressure_kPa` | kPa | bare, in gas | 101.325 |
@@ -168,7 +173,8 @@ Every field, with its unit (other units are accepted and converted: `0.0008 mm`,
 | `layers` | `name thickness_um k [voids] [material]; ...` | bond | — |
 | `z_trunc` | number of σ, or `reference` | advanced | fully Gaussian |
 | `max_pressure_MPa` | MPa | advanced | first loading |
-| `doping_a_cm3`, `doping_b_cm3` | cm⁻³, doped silicon | advanced | undoped; ≥ 1e19 is flagged (k over-stated) |
+| `doping_a_cm3`, `doping_b_cm3` | cm⁻³, doped silicon | advanced | undoped; above ~1e18 k is scaled by Liao et al.'s 300 K ratio (×0.85 p-type at 1e19, ×0.54 at 1e21) and flagged |
+| `doping_type_a`, `doping_type_b` | n / p | when a doping is given | not stated: p-type (the larger reduction), n-type reported as the band |
 | `Hv_a_GPa`, `Hv_b_GPa` | GPa | advanced | database |
 | `c1_a_GPa` + `c2_a`, `c1_b_GPa` + `c2_b` | GPa, – | advanced | database (none for Cu, Al) |
 | `h_K_MW` | MW/m²K, per real contact area | advanced | DMM placeholder |

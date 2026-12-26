@@ -45,6 +45,10 @@ Si:
     approximation adequate for a plasticity-index screen, not for a stress
     analysis.
   sources:
+    rho: >-
+      Ioffe Institute, NSM archive, Si mechanical properties: 2.329 g/cm^3
+    Hv: >-
+      Ioffe Institute, NSM archive, Si: surface microhardness 1150 kg/mm^2 (Knoop) = 11.3 GPa; Knoop, not Vickers
     k: >-
       Thermal conductivities of the elements (Wikipedia data page; CRC/WebElements columns), usable value at ~300 K
     E: >-
@@ -76,12 +80,25 @@ Ge:
   c2: null
   notes: Anisotropic elastic constants reduced to one pair, as for Si.
   sources:
+    rho: >-
+      Ioffe Institute, NSM archive, Ge mechanical properties: 5.323 g/cm^3
+    E: >-
+      Ioffe Institute, NSM archive, Ge: Young's modulus [100] 10.3e11 dyn/cm^2 at 300 K
+    nu: >-
+      Ioffe Institute, NSM archive, Ge: Poisson ratio [100] 0.26 at 300 K
+    Hv: >-
+      Ioffe Institute, NSM archive, Ge: surface microhardness 780 kg/mm^2 (Knoop) = 7.65 GPa; Knoop, not Vickers
+    v_long: >-
+      [100] value sqrt(C11/rho), C11 = 128.5 GPa (the elastic gate's experimental reference); Ioffe NSM lists 4.87e5 cm/s (within 1 %)
+    v_trans: >-
+      [100] value sqrt(C44/rho); Ioffe NSM lists 3.57e5 cm/s (within 1 %)
     k: >-
       Thermal conductivities of the elements (Wikipedia data page; CRC/WebElements columns), usable value at ~300 K
     theta_debye: >-
       Kittel, Introduction to Solid State Physics, 8th ed. (2004), Debye temperature table (as reproduced on Wikipedia 'Debye model')
 
 Al:
+  electron: {gamma_J_m3K2: 135.0, v_F_m_s: 2.03e6, transition: false, source: 'Kittel, Introduction to Solid State Physics, 8th ed. (2004): gamma from Table 6.3 (mJ/mol K^2) / molar volume M/rho; v_F free-electron, Table 6.1; 1.35 mJ/mol K^2 / 9.96 cm^3/mol'}  # S-4
   name: Aluminium (pure, annealed)
   ballistic: {carrier: electron, mfp_nm: 18.9, source: 'D. Gall, J. Appl. Phys. 119, 085101 (2016), room-temperature electron mean free path (VERIFY)'}  # P0-11
   phase: crystalline
@@ -101,6 +118,8 @@ Al:
     Work-hardens heavily under indentation, so a single Hv is a poor summary.
     Alloys (6061, 2024) are several times harder than pure annealed Al.
   sources:
+    E: >-
+      Young's modulus of the elements (Wikipedia data page; CRC/WebElements columns): 70 GPa
     k: >-
       Thermal conductivities of the elements (Wikipedia data page; CRC/WebElements columns), usable value at ~300 K
     rho: >-
@@ -117,6 +136,7 @@ Al:
       Hardnesses of the elements (Wikipedia data page; primary reference Samsonov, Handbook of the physicochemical properties of the elements, 1968): Vickers 160-350 MPa for Al; the value here is the top of that range and pretreatment moves it by several hundred percent
 
 Al6061:
+  electron: {gamma_J_m3K2: 135.0, v_F_m_s: 2.03e6, transition: false, source: 'ESTIMATE: pure-Al values (Kittel, Introduction to Solid State Physics, 8th ed. (2004): gamma from Table 6.3 (mJ/mol K^2) / molar volume M/rho; v_F free-electron, Table 6.1); alloying scatters electrons but barely changes gamma or v_F'}  # S-4
   name: Aluminium alloy 6061-T6
   ballistic: {carrier: electron, mfp_nm: 13.3, source: 'ESTIMATE: pure-Al 18.9 nm (Gall 2016) scaled by k 167/237 for alloy scattering'}  # P0-11
   phase: crystalline
@@ -143,12 +163,27 @@ Al6061:
     Nho's vacuum joint data (Al 6061-T6 and Al 6061-T6 / Ni 200, Bahrami 2004
     thesis Tables A.66-A.71) are in tests/benchmarks/joint_conductance_ext.csv.
   sources:
+    k: >-
+      ASM Aerospace Specification Metals, 'Aluminum 6061-T6; 6061-T651' data sheet: 167 W/m-K
+    rho: >-
+      ASM Aerospace Specification Metals, 6061-T6 data sheet: 2.70 g/cc
+    E: >-
+      ASM Aerospace Specification Metals, 6061-T6 data sheet: 68.9 GPa
+    nu: >-
+      ASM Aerospace Specification Metals, 6061-T6 data sheet: 0.33
+    v_long: >-
+      PROXY: pure-Al value (Coppens & Wilson 1978, Table 1); alloying changes it by ~1 %
+    v_trans: >-
+      PROXY: pure-Al value (Coppens & Wilson 1978, Table 1)
+    theta_debye: >-
+      PROXY: pure-Al value (Kittel 8th ed. Debye temperature table)
     Hv: >-
       Bahrami, Yovanovich & Culham, AIAA 2004-0989, Table 9 (after Nho): Brinell 915 MPa at 22.3 C, 500 kg, 10 mm ball; used as the bulk-hardness proxy
     c1_temperature: >-
       Bahrami, Yovanovich & Culham, AIAA 2004-0989, Table 10 (after Nho 1990): 10^3 C_T = -1.190 /C, T_max 183 C
 
 Cu:
+  electron: {gamma_J_m3K2: 98.0, v_F_m_s: 1.57e6, transition: false, source: 'Kittel, Introduction to Solid State Physics, 8th ed. (2004): gamma from Table 6.3 (mJ/mol K^2) / molar volume M/rho; v_F free-electron, Table 6.1; 0.695 mJ/mol K^2 / 7.09 cm^3/mol'}  # S-4
   name: Copper (pure, annealed)
   ballistic: {carrier: electron, mfp_nm: 39.9, source: 'D. Gall, J. Appl. Phys. 119, 085101 (2016), room-temperature electron mean free path (VERIFY)'}  # P0-11
   phase: crystalline
@@ -166,6 +201,8 @@ Cu:
   c2: null
   notes: As with Al, temper dominates the hardness.
   sources:
+    rho: >-
+      Densities of the elements (Wikipedia data page; CRC column): 8.96 g/cm^3
     k: >-
       Thermal conductivities of the elements (Wikipedia data page; CRC/WebElements columns), usable value at ~300 K
     E: >-
@@ -219,6 +256,7 @@ SiO2:
       Corning, 'HPFS Fused Silica Industrial Grade' (Oct 2008), values at 25 C: Knoop hardness 522 kg/mm^2 (100 g). Knoop, not Vickers
 
 SS304:
+  electron: {gamma_J_m3K2: null, v_F_m_s: null, transition: true, source: 'Fe-Cr-Ni alloy: no free-electron data; measured transition-metal class used'}  # S-4
   name: Stainless steel 304
   ballistic: {carrier: electron, mfp_nm: 1.0, source: 'ORDER-OF-MAGNITUDE ESTIMATE for a disordered alloy (k 16 W/mK); negligible at any engineering spot size'}  # P0-11
   phase: crystalline
@@ -248,6 +286,12 @@ SS304:
     Yovanovich-style joint conductance data exists for SS/SS pairs in vacuum
     and in gas, which is why it is included here.
   sources:
+    k: >-
+      ASM Aerospace Specification Metals, 'AISI Type 304 Stainless Steel' data sheet: 16.2 W/m-K (0-100 C)
+    E: >-
+      ASM Aerospace Specification Metals, AISI 304 data sheet: 193-200 GPa (lower end used)
+    Hv: >-
+      ASM Aerospace Specification Metals, AISI 304 data sheet: 129 HV annealed (1.27 GPa). The 2.0 GPa kept here is a microhardness-scale value for a worked surface (UNVERIFIED); c1/c2 govern whenever present, as in every SS 304 benchmark
     rho: >-
       Coppens & Wilson, 'Elements of Sound Transmission in Beams', NPS-61-79-004 (1978), Table 1, after Ewing, Jardetzky & Press (1957), stainless steel 304L
     nu: >-
@@ -262,6 +306,7 @@ SS304:
       Bahrami, Yovanovich & Culham, AIAA 2004-0989, Table 10 (after Nho 1990): c1(25.2 C) = 7339 MPa, 10^3 C_T = -1.675 /C, T_max 190 C, fitted with c2 = -0.279
 
 Ni200:
+  electron: {gamma_J_m3K2: 1065.0, v_F_m_s: null, transition: true, source: 'gamma: Kittel Table 6.3, 7.02 mJ/mol K^2 / 6.59 cm^3/mol; transition metal, no free-electron v_F'}  # S-4
   name: Nickel 200
   ballistic: {carrier: electron, mfp_nm: 5.87, source: 'D. Gall, J. Appl. Phys. 119, 085101 (2016), room-temperature electron mean free path (VERIFY)'}  # P0-11
   phase: crystalline
@@ -283,6 +328,12 @@ Ni200:
   c1_temperature: {C_T: -1.372e-3, T_ref: 296.05, T_max: 459.15}
   notes: Another classic contact-conductance benchmark material.
   sources:
+    Hv: >-
+      Special Metals, 'Nickel 200 & 201' bulletin, Table 5: annealed 90-140 HB (~0.9-1.4 GPa). The 1.6 GPa kept here is microhardness-scale (UNVERIFIED); c1/c2 govern whenever present
+    v_long: >-
+      Olympus NDT velocity table: pure Ni 5630 m/s; CRC via Wikipedia 'Speeds of sound of the elements' gives 6040 m/s (7 % spread)
+    v_trans: >-
+      CRC via Wikipedia 'Speeds of sound of the elements': 3000 m/s (value kept, within 1.4 %)
     k: >-
       Special Metals, 'Nickel 200 & 201', Publication SMC-061 (2006): 70.3 W/m C at 20 C
     rho: >-

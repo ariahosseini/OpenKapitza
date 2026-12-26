@@ -180,8 +180,9 @@ def contact_conductance_unloading(
     if z is not None and pressure.si < 4e5:
         flags.add(Code.UNLOADING, Severity.CAUTION,
                   f"Truncated-Gaussian unloading at {pressure.si / 1e3:.0f} kPa: Milanez et al. "
-                  "found it accurate above ~300-400 kPa; below, the fully Gaussian unloading "
-                  "model predicted their data better.",
+                  "found it accurate above ~300-400 kPa. On their tabulated data (KB 48) it "
+                  "reads 1.04x above 400 kPa but 1.3-1.5x high below, where the fully "
+                  "Gaussian unloading model (1.05x overall) is the better estimate.",
                   remedy="Compare with z_trunc unset (fully Gaussian unloading); the truth for "
                          "their surfaces lay nearer that one.")
     if r.at_edge:
@@ -238,6 +239,17 @@ def contact_conductance_elastic(
             "atomistic contribution directly."
         ),
         xi=group,
+    )
+
+    flags.add(
+        Code.AREA_FRACTION_MODEL,
+        Severity.INFO,
+        "Mikic's elastic h_c checked against an exact elastic contact solution "
+        "(boundary elements, knowledge base 53): 1.0-1.7x too high on Gaussian and "
+        "as-grown surfaces, but 1.1-3.5x too LOW on polished surfaces whose peaks are "
+        "truncated (negative height skew).",
+        remedy="For a polished hard pair, read the elastic h_c as a lower bound, or run "
+               "contact.bem.elastic_conductance on a measured map.",
     )
 
     inputs = [k_s, sigma_eff, m_eff, pressure, E_eff]

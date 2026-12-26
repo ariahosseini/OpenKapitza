@@ -32,6 +32,9 @@ class MaterialSpec:
     # Heat-carrier mean free path data for the ballistic-spot check
     # (contact.ballistic, P0-11): {carrier, mfp_nm | mfp_long_fraction, ...}.
     ballistic: dict | None = None
+    # Conduction electrons, for metal/metal faces (md.electron_dmm, S-4):
+    # {gamma_J_m3K2, v_F_m_s, transition, source}. None for non-metals.
+    electron: dict | None = None
     notes: str | None = None
     verified: bool = False
 
@@ -183,6 +186,12 @@ class JointInputs:
     # (P0-13). None = undoped or not stated.
     doping_a_cm3: float | None = None
     doping_b_cm3: float | None = None
+    # "n" | "p" | None (not stated: p-type used, the lower k, with the n value as the band)
+    doping_type_a: str | None = None
+    doping_type_b: str | None = None
+    # Factor applied to each side's k by the builder (P0-13), for the report.
+    doping_factor_a: float | None = None
+    doping_factor_b: float | None = None
     extra: dict = field(default_factory=dict)
 
     @property
@@ -216,28 +225,64 @@ class JointInputs:
 
 DOPED_SI_ONSET_CM3 = 1e19
 
+# Lattice conductivity of Si at 300 K against carrier concentration, electron-phonon
+# plus phonon-phonon, first principles: Liao et al., PRL 114, 115901 (2015), Fig. 4,
+# digitised 18 Dec 2026 from the supplied PDF (300 dpi; +/-0.3 W/mK). Their undoped
+# value is 145.8 W/mK; only the ratio is used, applied to the handbook k.
+LIAO_N_CM3 = (1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21)
+LIAO_K_N = (145.8, 145.7, 145.5, 144.5, 138.0, 122.0, 91.3)
+LIAO_K_P = (145.8, 145.7, 145.0, 140.6, 124.5, 102.7, 79.3)
+
+
+def doped_si_factor(n_cm3: float | None, dtype: str | None = None) -> tuple[float, float, float]:
+    """(factor, band_lo, band_hi) on silicon's lattice k at n_cm3 (P0-13).
+
+    Log-linear interpolation of Liao et al.'s Fig. 4; 1 below 1e15, held at the
+    1e21 value above it (their range). dtype "n" or "p"; None uses p-type (the
+    larger reduction) with the n-type value as the band's upper end.
+    """
+    import math
+    if n_cm3 is None or n_cm3 <= LIAO_N_CM3[0]:
+        return 1.0, 1.0, 1.0
+    x = math.log10(min(n_cm3, LIAO_N_CM3[-1]))
+
+    def at(ks):
+        i = min(int(x - 15), len(ks) - 2)
+        f = x - 15 - i
+        return (ks[i] + f * (ks[i + 1] - ks[i])) / ks[0]
+    fn, fp = at(LIAO_K_N), at(LIAO_K_P)
+    if dtype == "n":
+        return fn, fn, fn
+    if dtype == "p":
+        return fp, fp, fp
+    return fp, fp, fn
+
 
 def check_doped_si(inputs: "JointInputs", flags: FlagSet) -> None:
-    """Flag a degenerately doped silicon side (P0-13, KB 24).
+    """Report the doped-silicon correction (P0-13, KB 24, KB 48).
 
     Electron-phonon scattering lowers silicon's lattice conductivity above
-    ~1e19 cm^-3, by up to ~42 % for p-type near 1e21 (Liao et al., PRL 114,
-    115901, 2015), while the electronic part stays below ~1 W/mK. The handbook
-    k then over-states the constriction conductance. No correction is applied:
-    the reduction depends on dopant type and concentration, which the sourced
-    data here do not tabulate.
+    ~1e18 cm^-3: at 300 K by 5 / 15 % (n / p) at 1e19, 16 / 30 % at 1e20 and
+    37 / 46 % at 1e21 (Liao et al., PRL 114, 115901, 2015), while the
+    electronic part stays below ~1 W/mK. The builder scales k by that ratio
+    (doped_si_factor); this flag states what was applied.
     """
-    for side, mat, n in (("A", inputs.material_a, inputs.doping_a_cm3),
-                         ("B", inputs.material_b, inputs.doping_b_cm3)):
-        if n is None or n < DOPED_SI_ONSET_CM3 or not mat.key.lower().startswith("si") \
-                or mat.key in ("SiO2",):
+    for side, mat, n, t, f in (
+            ("A", inputs.material_a, inputs.doping_a_cm3, inputs.doping_type_a,
+             inputs.doping_factor_a),
+            ("B", inputs.material_b, inputs.doping_b_cm3, inputs.doping_type_b,
+             inputs.doping_factor_b)):
+        if n is None or f is None or f >= 0.99:
             continue
+        _, lo, hi = doped_si_factor(n, t)
+        kind = {"n": "n-type", "p": "p-type"}.get(t, "type not stated: p-type used, n-type "
+                                                     f"would give x{hi:.2f}")
         flags.add(
-            Code.DOPED_SI_CONDUCTIVITY, Severity.CAUTION,
-            f"Side {side} ({mat.key}) is doped at {n:.1e} cm^-3: silicon's lattice "
-            f"conductivity falls above ~1e19 cm^-3 (up to ~42 % for p-type near 1e21; "
-            f"Liao et al. 2015), but k = {mat.k.si:.0f} W/mK is the undoped value.",
-            remedy="Supply a measured conductivity for this wafer, or treat h_c as an "
-                   "upper estimate.",
-            doping_cm3=n)
-
+            Code.DOPED_SI_CONDUCTIVITY,
+            Severity.CAUTION if n >= DOPED_SI_ONSET_CM3 else Severity.INFO,
+            f"Side {side} ({mat.key}) is doped at {n:.1e} cm^-3 ({kind}): k scaled by "
+            f"x{f:.2f} to {mat.k.si:.0f} W/mK for electron-phonon scattering (Liao et al. "
+            f"2015, first principles, 300 K).",
+            remedy="A measured conductivity for this wafer replaces the estimate; the ratio "
+                   "is computed at 300 K and for the lattice part only.",
+            doping_cm3=n, factor=f, band=(lo, hi))

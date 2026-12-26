@@ -237,10 +237,17 @@
 
 - key: marmier1997
   cite: A. Marmier, C. Ramseyer, P. N. M. Hoang, C. Girardet et al., "Adsorption and structure of N2 on copper(110)", Surface Science 383, 321-339 (1997), doi:10.1016/S0039-6028(97)00202-1
-  status: needed
+  status: full
   topics: [nitrogen, copper, physisorption, adsorption energy, accommodation]
   needed_for: N2 on Cu adsorption energy to calibrate air accommodation (open issue P5-4)
   kb: ["12"]
+  findings: >
+    Read 18 Dec 2026. Measured isosteric heat of the N2 monolayer on Cu(110):
+    88 +/- 4 meV/molecule (He scattering, Arrhenius); desorbs above 29 K.
+    Their LJ model: N-Cu eps 3.27 meV, sigma 3.753 A (combination rules),
+    single molecule 86 meV at the hollow site, ~32 meV lateral energy in
+    the monolayer. Now the N2 calibration target in md/accommodation.py
+    (86 meV, range 56-92). Closes the input side of P5-4; the MD run remains.
 
 - key: vandeperre2007
   cite: L. J. Vandeperre et al. (2007), "The hardness of silicon and germanium"
@@ -722,13 +729,15 @@
 
 - key: liao2015dopedsi
   cite: 'B. Liao, B. Qiu, J. Zhou, S. Huberman, K. Esfarjani & G. Chen, "Significant reduction of lattice thermal conductivity by the electron-phonon interaction in silicon with high carrier concentrations", Phys. Rev. Lett. 114, 115901 (2015)'
-  status: partial
+  status: full
   topics: [doped silicon, electron-phonon, lattice thermal conductivity]
-  findings: >
-    Negligible below ~1e18 cm-3, significant above 1e19, up to -42 % (p-type,
-    ~1e21); electronic conductivity < 1 W/mK above 1e20 (Wiedemann-Franz).
-    Basis of tracker P0-13.
   kb: ["24"]
+  findings: >
+    Read 18 Dec 2026. Fig. 4 (300 K, first principles, EPI + phonon-phonon)
+    digitised: undoped 145.8 W/mK; n-type 144.5 / 138.0 / 122.0 / 91.3 and
+    p-type 140.6 / 124.5 / 102.7 / 79.3 at 1e18 / 1e19 / 1e20 / 1e21 cm^-3,
+    i.e. -46 % p-type at 1e21 (the abstract says "up to 45 %"). The ratio now
+    scales Si's k in build_joint (schema.inputs.doped_si_factor). Closes P0-13.
 
 - key: bahrami2004gas
   cite: M. Bahrami, M. M. Yovanovich & J. R. Culham, "Thermal Joint Resistances of Conforming Rough Surfaces with Gas-Filled Gaps", J. Thermophys. Heat Transfer 18(3), 2004
@@ -753,15 +762,18 @@
 - key: mahammed2010
   cite: M. A. Mahammed, K. M. S. Abdullah & M. A. Mohammed, "Thermal joint resistance of solid material as a function of pressure and roughness", 7th Int. Conf. Heat Transfer, Fluid Mechanics and Thermodynamics (HEFAT), 2010
   url: https://repository.up.ac.za/handle/2263/49911
-  status: needed
+  status: full
   topics: [aluminium, brass, air, nonconforming, flatness, validation data]
   needed_for: P0-2 (Al joints in air with characterised surfaces)
   findings: >
-    Abstract only: aluminium and brass, nonconforming rough surfaces, air at
-    1 atm; roughness, slope, out-of-flatness and hardness measured; data
-    said to be tabulated. No full text reachable from here (the repository
-    page has no file link). Worth obtaining: it is the only lead found so far
-    with Al in air AND characterised surfaces.
+    Read 18 Dec 2026 (HEFAT 2010 pp. 455-465, supplied scan). Tables 5.1-5.2:
+    fluxmeter and specimen temperatures for brass/Al (G1, 4 loads) and Al/Al
+    (G2, 5 loads) in air at 1 atm, 25 mm flats; Table 5.4 sigma, m,
+    out-of-flatness 5-40 um, bulk hardness. Transcribed to
+    tests/benchmarks/mahammed_air.csv; their Eq. 58 reproduces the quoted
+    resistances. CMY + air gap + macro constriction: 1.06x measured, 14 % RMS
+    on 8 points (the first G1 point 1.97x); without the crown 3-6x high,
+    without the air 0.4-0.9x (KB 48). Closes P0-2. Brass/G3 grease run not used.
 
 - key: merrill2011
   cite: C. T. Merrill & S. V. Garimella, "Measurements and Prediction of Thermal Contact Resistance Across Coated Joints", Purdue CTRC, 2011
@@ -780,20 +792,24 @@
   topics: [polymer, elastic contact, Mikic elastic model, validation data]
   needed_for: P0-4 (a measured check of the elastic branch)
   findings: >
-    Polymers against metal deform elastically at the asperities, so this is
-    the natural test of the Mikic elastic branch, which no benchmark specimen
-    reaches (8 of 9 are plastic). Not read; obtain and check whether
-    specimen sigma, m, E and h(P) are tabulated.
+    Not supplied. Bahrami et al. 2006 (read) re-analyse its data and show
+    the polymer asperities deform plastically (gamma 0.23-0.38), so it would
+    not test the elastic branch after all; low priority.
 
 - key: bahrami2006polymer
   cite: M. Bahrami, M. M. Yovanovich & E. E. Marotta, "Thermal Joint Resistance of Polymer-Metal Rough Interfaces", J. Electron. Packag. 128, 2006
-  status: needed
+  status: full
   topics: [polymer, elastic contact, validation data, compilation]
   needed_for: P0-4
   findings: >
-    Located, not read (the hosting link is not reachable from here). A
-    compilation of polymer-metal data against an elastic contact model;
-    the likeliest single source of elastic-regime points.
+    Read 18 Dec 2026. Tables 1 and 3 give sigma, m, E, H_mic, k_p and t for
+    13 polymer specimens (Marotta & Fletcher; Fuller & Marotta); the h data
+    are in figures only. Its deformation analysis (Mikic's gamma = H/(E' m),
+    elastic > 3, plastic < 1/3) puts every polymer at gamma 0.17-1.78:
+    plastic or transitional, not elastic. So polymer/metal joints are NOT the
+    elastic test P0-4 needs, and Fuller & Marotta's elastic premise is
+    rejected (contact area exceeding the apparent area). P0-4 stays open:
+    hard, smooth pairs are needed (KB 48).
 
 - key: mckinzie1971
   cite: D. J. McKinzie, "Effect of Plastic Set on Thermal Conductance at Light Loading", NASA TM X-2385, 1971
@@ -806,3 +822,188 @@
     the surfaces take a plastic set. Plots only. Lesson for P0-4: an elastic
     check needs FIRST-loading data, or the unloading model (P0-10) enters.
 
+- key: milanez2003thesis
+  cite: 'F. H. Milanez, "Condutância térmica de contato a baixas pressões de interface", PhD thesis, Universidade Federal de Santa Catarina, Florianópolis (2003)'
+  status: full
+  topics: [unloading, hysteresis, SS 304, Ni 200, vacuum, validation data, truncated Gaussian]
+  findings: >
+    Read 18 Dec 2026. Appendix 3 Tables A3.1-A3.6 tabulate every point of
+    tests S1-S3 (SS 304) and N1-N3 (Ni 200): first loading, first unloading,
+    second loading and unloading, 184 points
+    (tests/benchmarks/unloading_milanez.csv). On the 58 first-unloading
+    points, Mikic's fully Gaussian unloading model reads 1.05x measured
+    (25 % RMS); the truncated version 1.29x overall, 1.04x (13 % RMS) above
+    400 kPa (KB 48). Closes P0-10.
+  kb: ["48"]
+
+- key: mikic1974
+  cite: 'B. B. Mikic, "Thermal contact conductance; theoretical considerations", Int. J. Heat Mass Transfer 17, 205-214 (1974)'
+  status: full
+  topics: [elastic contact, plastic contact, plasticity index, CMY]
+  findings: >
+    Read 18 Dec 2026. Confirms the package's elastic branch at source:
+    h_e sigma/(k m) = 1.55 (P sqrt2/(E' m))^0.94 (Eq. 23), A_elastic =
+    A_plastic / 2, and the plasticity index gamma = H/(E' tan theta),
+    elastic for gamma > 3 and plastic for gamma < 1/3 (contact/regime.py
+    uses psi = 1/gamma with the same thresholds).
+  kb: ["48"]
+
+- key: asheghi2002
+  cite: 'M. Asheghi, K. Kurabayashi, R. Kasnavi & K. E. Goodson, "Thermal conduction in doped single-crystal silicon films", J. Appl. Phys. 91, 5079 (2002)'
+  status: partial
+  topics: [doped silicon, thin films, boundary scattering]
+  findings: >
+    Read 18 Dec 2026. 3 um films, B and P doped 1e17-3e19 cm^-3, 15-300 K;
+    data in figures only, and at 300 K the film boundary scattering is mixed
+    with the doping effect. Not used for the bulk correction (Liao et al.
+    is); supports p-type reducing k more than n-type.
+
+- key: cheng2021sige
+  cite: 'Z. Cheng, R. Li, X. Yan, G. Jernigan, J. Shi, M. E. Liao, N. J. Hines, C. A. Gadre, J. C. Idrobo, E. Lee, K. D. Hobart, M. S. Goorsky, X. Pan, T. Luo & S. Graham, "Experimental observation of localized interfacial phonon modes", Nat. Commun. 12, 6901 (2021), doi:10.1038/s41467-021-27250-3 (open access)'
+  status: partial
+  topics: [Si/Ge, epitaxial, TDTR, deep neural network potential, DeePMD, measured target]
+  findings: >
+    Read 18 Dec 2026 (PMC8617064). MBE epitaxial Ge (250 nm) on Si, 300 K:
+    TDTR 244 and 236 MW/m2K on two systems; their DeePMD potential (trained
+    on AIMD of the perfect interface and of SiGe mixtures) gives 197 sharp and
+    231 with quantum correction. Added to itr_measured.csv (CHE21-1/2): the
+    first planar epitaxial Si/Ge target (Pernot's rows are dot superlattices).
+    Our Tersoff 485 +/- 20 at 16 nm is 2x this. The trained model is
+    "available from the corresponding authors upon reasonable request": the
+    most direct route to a gated Tier-2 Si/Ge potential (P4-1).
+  kb: ["48"]
+
+- key: blank2019
+  cite: 'M. Blank & L. Weber, "Towards a coherent database of thermal boundary conductance at metal/dielectric interfaces", J. Appl. Phys. 125, 095302 (2019)'
+  url: https://infoscience.epfl.ch/record/264917
+  status: partial
+  topics: [Cu/Si, Al/Si, TDTR, metal/dielectric, measured target]
+  findings: >
+    Supplementary Table S2 supplied 18 Dec: own TDTR for 12 metals on Si and on
+    sapphire. Cu/Si 269, Al/Si 363, Cu/sapphire 175, Al/sapphire 160 MW/m2K.
+    Si preparation not stated in S2 (HF-cleaned inferred). All 24 rows are
+    project rows BLA19-* (P1-6).
+  kb: ["49"]
+
+- key: hegazy1985thesis
+  cite: 'A. A. Hegazy, "Thermal Joint Conductance of Conforming Rough Surfaces: Effect of Surface Micro-Hardness Variation", PhD thesis, University of Waterloo (1985); UWSpace PDF'
+  url: https://uwspace.uwaterloo.ca/items/6ec49851-f635-4a72-8f2b-ce851bcc52d3
+  status: partial
+  topics: [benchmark, SS 304, Ni 200, Zr alloys, microhardness, vacuum]
+  findings: >
+    Open on UWSpace. Source of the headline benchmark set (taken so far via
+    Bahrami's thesis appendix); the original may hold the Zr-alloy and
+    gas-filled runs not yet used. Low priority.
+
+- key: jacobs2017psd
+  cite: 'T. D. B. Jacobs, T. Junge & L. Pastewka, "Quantitative characterization of surface topography using spectral analysis", Surf. Topogr.: Metrol. Prop. 5, 013001 (2017); arXiv:1607.03040'
+  status: partial
+  url: https://arxiv.org/abs/1607.03040
+  topics: [roughness power spectrum, PSD conventions, slope, tip radius, self-affine, Hurst exponent]
+  used_for: contact/psd.py (PSD convention conversion, slope set by the short cutoff, tip limit)
+  findings: >
+    One-sided 1D PSD convention h_rms^2 = (1/pi) integral C dq (Eq. 2), 2 pi
+    times ours; rms slope of a self-affine surface depends only on the short
+    cutoff q_s (Eq. 8); a spherical tip samples wavelengths down to about
+    2 pi sqrt(chi R_tip) (Eq. 16), and the tip-limited spectrum goes as
+    q^-4 in 1D (Eq. 17), a signature to trim before fitting H. Stylus tips
+    2-10 um, sharp AFM tips 3-5 nm. Read in parts via the arXiv text.
+  kb: ["52"]
+
+- key: gujrati2021diamond
+  cite: 'A. Gujrati, A. Sanner, S. R. Khanal, N. Moldovan, H. Zeng, L. Pastewka & T. D. B. Jacobs, "Comprehensive topography characterization of polycrystalline diamond coatings", Surf. Topogr.: Metrol. Prop. 9, 014003 (2021); arXiv:2103.10080; data doi:10.57703/ce-wcqj3 (polished UNCD)'
+  status: partial
+  url: https://arxiv.org/abs/2103.10080
+  topics: [roughness power spectrum, stylus, AFM, TEM, multi-scale, slope, validation data]
+  used_for: real-data check of contact/psd.py (KB 52)
+  findings: >
+    Four diamond films on Si measured by stylus (5.1 um tip), AFM (17-47 nm
+    tips) and TEM over ~8 decades; raw data free on contact.engineering
+    (wcqj3, 8sc7t, cjy6s, mz7z5). rms slope set by the smallest resolved
+    scale. Used here: the polished-UNCD set; our stylus-equivalent slope from
+    5 um AFM maps is 1.15-1.45x the stylus band value on two of three maps;
+    on as-grown UNCD (8sc7t) 50/25/10/5 um maps give 1.03/1.05/1.17/1.31x;
+    NCD (cjy6s) and MCD (mz7z5) 5 um maps 1.06-1.50x.
+    Pitfall: at ~1 nm rms the stylus sits near its noise floor (flat band PSD).
+  kb: ["52"]
+
+- key: pradhan2025challenge
+  cite: 'A. Pradhan, M. H. Müser, L. Pastewka, T. D. B. Jacobs et al., "The Surface-Topography Challenge: a multi-laboratory benchmark study to advance the characterization of topography", Tribol. Lett. 73, 110 (2025); data Zenodo 15341939'
+  status: partial
+  url: https://pmc.ncbi.nlm.nih.gov/articles/PMC12296861/
+  topics: [roughness power spectrum, stylus, AFM, optical, interlaboratory, validation data]
+  needed_for: a rougher stylus + AFM check of contact/psd.py (36.6 GB; per-wafer zips)
+  findings: >
+    Two CrN-on-Si surfaces measured 2,088 times by 64 groups; rms height
+    spans six decades before correcting for scan length and resolution;
+    optical methods disagree with contact methods on the smooth surface.
+    A companion paper (Rodriguez et al., arXiv:2408.05447) tabulates rms
+    slope 0.186 (AFM) vs 0.033-0.074 (stylus) on the smooth CrN.
+  kb: ["52"]
+
+- key: polonsky1999bem
+  cite: 'I. A. Polonsky & L. M. Keer, "A numerical method for solving rough contact problems based on the multi-level multi-summation and conjugate gradient techniques", Wear 231, 206-219 (1999)'
+  status: partial
+  topics: [boundary element, rough contact, conjugate gradient]
+  used_for: contact/bem.py (constrained CG for frictionless elastic contact)
+  kb: [53]
+  findings: >
+    Constrained conjugate-gradient iteration for p >= 0, gap >= 0 at fixed
+    load; we implement it with FFT convolution on a periodic grid. Checked
+    against the Westergaard wavy-surface solution.
+- key: barber2003bounds
+  cite: 'J. R. Barber, "Bounds on the electrical resistance between contacting elastic rough bodies", Proc. R. Soc. Lond. A 459, 53-66 (2003)'
+  status: partial
+  topics: [contact stiffness, conductance analogy, elastic contact]
+  used_for: contact/bem.py (h_c = (k_s/E*) * incremental stiffness)
+  kb: [53]
+  findings: >
+    For elastic half-spaces the incremental normal stiffness and the
+    conductance of the contact obey the same boundary-value problem, so
+    h_c follows from -dp/du_bar exactly, with no asperity model.
+- key: garciapoulin2019ceramic
+  cite: 'M. Garcia-Poulin & M. Bahrami, "Thermal contact resistance at rough ceramic-metallic joints" (2019)'
+  status: partial
+  url: https://www.sfu.ca/~mbahrami/pdf/2019/
+  topics: [ceramic contact, AlN, alumina, SS304, vacuum]
+  used_for: searched as elastic validation data (P0-4); not usable
+  kb: [53]
+  findings: >
+    Polished AlN and Al2O3 against SS304: the steel deforms plastically
+    (gamma 0.19-0.22) and the conductance is only in figures, so it is not
+    the hard, smooth elastic test.
+- key: aikawa1994si3n4
+  cite: 'T. Aikawa & W. O. Winer, "Thermal contact conductance across Si3N4-Si3N4 contact", Wear 177, 25-32 (1994), doi:10.1016/0043-1648(94)90114-7'
+  status: full
+  topics: [ceramic contact, silicon nitride, vacuum, elastic regime, flatness]
+  used_for: tests/benchmarks/si3n4_aikawa1994.csv, tests/test_si3n4.py (P0-4)
+  kb: [53]
+  findings: >
+    Sintered Si3N4 pairs, vacuum, 0.1-11 MPa; profile moments in Table 2,
+    conductance only in figures (digitised). Semi-fine pairs sit between the
+    CMY and Mikic branches; the fine pair is far below the flat-face elastic
+    prediction with h ~ P^1.2, consistent with out-of-flatness. m0 and Ra in
+    Table 2 disagree; both are tried. No flatness reported.
+- key: prasher2006pressed
+  cite: 'R. S. Prasher & P. E. Phelan, "Microscopic and macroscopic thermal contact resistances of pressed mechanical contacts", J. Appl. Phys. 100, 063538 (2006), doi:10.1063/1.2353704'
+  status: needed
+  topics: [Cu/Si, pressed contact, ballistic constriction, Kapitza]
+  needed_for: an end-to-end Cu/Si check (contact spots plus Kapitza term)
+- key: berendsen1987spce
+  cite: 'H. J. C. Berendsen, J. R. Grigera & T. P. Straatsma, "The missing term in effective pair potentials", J. Phys. Chem. 91, 6269 (1987), doi:10.1021/j100308a038'
+  status: partial
+  topics: [water model, SPC/E]
+  used_for: openkapitza/structure/contamination.py (S-7)
+  kb: [56]
+- key: fennell2006dsf
+  cite: 'C. J. Fennell & J. D. Gezelter, "Is the Ewald summation still necessary? Pairwise alternatives to the accepted standard for long-range electrostatics", J. Chem. Phys. 124, 234104 (2006), doi:10.1063/1.2206581'
+  status: partial
+  topics: [electrostatics, damped shifted force]
+  used_for: lj/cut/coul/dsf in the water film deck (S-7)
+  kb: [56]
+- key: martin1998trappe
+  cite: 'M. G. Martin & J. I. Siepmann, "Transferable potentials for phase equilibria. 1. United-atom description of n-alkanes", J. Phys. Chem. B 102, 2569 (1998), doi:10.1021/jp972543+'
+  status: partial
+  topics: [alkane force field, TraPPE-UA]
+  used_for: openkapitza/structure/contamination.py (S-7)
+  kb: [56]

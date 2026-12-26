@@ -80,7 +80,10 @@ Al(80 nm)/Si(100) by TDTR at room temperature, eight surface treatments:
 Hopkins, Phinney, Serrano & Beechem, PRB 82, 085307 (2010), Table I.
 158–193 MW/m²K with the native oxide stripped, 115–144 with it. The Debye DMM
 here (321) is 1.66× the best value. Tested in `tests/test_kapitza_measured.py`.
-This is the first measured target for the Kapitza term (the area-scaling
+Also: Ge/Si 236–244 (Cheng et al. 2021, `CHE21-*`) and Blank & Weber 2019
+Table S2, 12 metals on Si and sapphire by TDTR (`BLA19-*`; Cu/Si 269; Si
+preparation not stated, HF-cleaned inferred; KB §49).
+This was the first measured target for the Kapitza term (the area-scaling
 bridge itself is still untested, below).
 
 The same eight rows seed `openkapitza/data/itr_measured.csv`, the reference
@@ -431,3 +434,14 @@ the asperity slope; scatter points at the correlation. The suite requires 80 %
 of points within a factor of two and a geometric mean within 1.5× — deliberately
 loose for a first pass. Tighten toward the published 3.95–6.43 % RMS once the
 data is in and the inputs are right.
+
+## `si3n4_aikawa1994.csv`: hard ceramic pair in vacuum (KB 53)
+
+Sintered Si₃N₄ on Si₃N₄, vacuum (2.5 Pa), 360–370 K, 25.4 mm disks, first
+loading. Aikawa & Winer, Wear 177 (1994) 25–32. The conductances are digitised
+from Figs. 3a–c and 4 (pixel-calibrated against the gridlines at 400 dpi,
+about ±0.02 in log₁₀). Surface data from the paper's Table 2 (profile
+moments m₀, m₂ from 10 mm stylus traces, 5 µm tip); material data from its
+Table 1 (E 310 GPa, ν 0.24, Hv 1500 kg/mm², k 28 W/mK). The paper gives no
+flatness. Its m₀ and Rₐ disagree (σ from m₀ is 1.6–5× σ from Rₐ/0.8), so
+`tests/test_si3n4.py` checks both.
