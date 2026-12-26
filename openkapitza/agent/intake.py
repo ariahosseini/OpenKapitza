@@ -133,6 +133,12 @@ class Intake:
                 kw["topography_dx_um"] = a.get("topography_dx_um")
                 kw["topography_height_unit"] = a.get("topography_height_unit", "um")
                 kw["topography_combine"] = a.get("topography_combine", "median")
+            if a.get("contact_map"):
+                head, sep, tail = str(a["contact_map"]).strip().rpartition("@")
+                try:
+                    kw["contact_map_a"] = (str(Path(head).expanduser()), float(tail))
+                except ValueError:
+                    kw["contact_map_a"] = str(Path(str(a["contact_map"]).strip()).expanduser())
             if a.get("medium", "air") != "vacuum":
                 kw.update(gas=a.get("medium", "air"),
                           gas_pressure_kPa=a.get("gas_pressure_kPa", 101.325))

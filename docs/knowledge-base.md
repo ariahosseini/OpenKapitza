@@ -4913,3 +4913,41 @@ with < 5 % extrapolated, while the AFM alone extrapolates > 30 % of σ².
 need to pick an instrument. It cannot make inconsistent instruments agree.
 On four of the five real sets the instruments disagree by 4–17× in their
 overlap, and the tool now says so instead of quietly using one of them.
+
+## 55. Elastic conductance from a measured map (D-3, 26 Dec 2026)
+
+**What it does.** `build_joint(contact_map_a=..., contact_map_b=...)` (agent
+field `contact_map`, `path@pixel_um`) takes a 2-D height map of one side, or
+of both. Two maps are resampled onto one grid and summed into the composite
+surface; one map is treated as one rough side against a flat. The map is
+despiked (§54), cropped square, block-averaged to ≤ 160 px, plane-levelled and
+mirrored to periodic. If the joint's elastic branch is used, the exact elastic
+contact (§53) is solved on the map at the joint's P/E*. The ratio of that
+result to Mikic on the same map's σ and m is a **shape factor**. The elastic
+branch then uses Mikic with the user's (stylus-equivalent) σ and m times that
+factor. The real-area fraction is corrected the same way. So the map supplies
+the surface's shape, and its σ and m do not replace the stylus band values.
+
+**Guards.** If fewer than 100 pixels of the map touch at the working load,
+the map is not used and Mikic alone is kept (CAUTION). A factor outside
+0.67–1.5 is a CAUTION. Plastic joints ignore the map (INFO). The factor is
+cached per map and reused within ±30 % of P/E*, so the uncertainty sampling
+does not re-solve: a joint run with a map takes about 1 s instead of 0.5 s.
+Grid check: 160 px gives 1.398 against 1.412 at 256 px on a synthetic map.
+
+**Factors on the real maps** at p/(E*·∇h_rms) = 3×10⁻³, 10⁻², 3×10⁻²:
+
+| Map | factor | contact px |
+|---|---|---|
+| UNCD AFM 25 µm | 0.56, 0.58, 0.64 | 151–1412 |
+| polished UNCD AFM 5 µm (two) | 3.9, 2.2, 1.4 / 1.2, 1.1, 1.5 | 413–3318 |
+| NCD AFM 5 µm | 0.84, 0.72, 0.74 | 136–1195 |
+| CrN A54 optical 288 µm (0.58 % despiked) | 0.78, 0.81, 1.06 | 364–4018 |
+| CrN C53 confocal 283 µm | 0.19, 0.34, 0.80 | 69–2715 |
+| Si sinusoid AFM 20 µm | 1.04, 0.79, 0.83 | 180–1500 |
+| Inconel WLI 10× 472 µm | 0.34, 0.28, 0.57 | 169–2195 |
+
+The optical maps, which stalled the solver before despiking (§53), now solve
+in 5–25 s. At light load the correction depends strongly on the surface:
+0.2× for C53 and 3.9× for one polished UNCD map. For those surfaces a map is
+worth giving.

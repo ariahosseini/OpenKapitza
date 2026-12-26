@@ -174,6 +174,15 @@ def run_continuum(
         contacts["elastic"] = contact_conductance_elastic(
             k_s, sigma_eff, m_eff, inputs.pressure, E_eff, flags
         )
+    cmap = inputs.extra.get("contact_map")
+    if cmap is not None:
+        if "elastic" in contacts:
+            contacts["elastic"] = _map_corrected(contacts["elastic"], cmap, k_s, E_eff,
+                                                 inputs.pressure, flags)
+        else:
+            flags.add(Code.AREA_FRACTION_MODEL, Severity.INFO,
+                      "A contact map was given, but this joint deforms plastically; the "
+                      "map's elastic solution is not used.")
 
     # -- input provenance (P0-12, P0-13) and ballistic spots (P0-11) --------
     inputs.surface_a.check_slope_instrument(flags, "A")
@@ -294,6 +303,49 @@ def _run_stack(inputs: JointInputs, flags: FlagSet, with_uncertainty: bool,
         result.uncertainty = {"h_joint": propagate(
             lambda rng: _perturbed_stack(inputs, ka, kb, rng), stack.h_joint.si, n=n_samples)}
     return result
+
+
+MAP_MIN_CONTACT_PX = 100
+
+
+def _map_corrected(contact, cmap, k_s, E_eff, pressure, flags):
+    """Elastic branch times the measured map's correction to Mikic (KB 55)."""
+    import dataclasses
+    from .contact.bem import map_elastic
+    Z, dx, meta = cmap
+    r = map_elastic(Z, dx, E_eff.si, k_s.si, pressure.si, key=id(Z))
+    n_contact = r.area_fraction * r.n * r.n / 4      # pixels in contact, unmirrored
+    if n_contact < MAP_MIN_CONTACT_PX:
+        flags.add(
+            Code.AREA_FRACTION_MODEL, Severity.CAUTION,
+            f"Contact map not used: at this load only {n_contact:.0f} of its pixels touch "
+            f"(real area {r.area_fraction:.2%}), too few to resolve the contact spots; "
+            f"Mikic alone is used for the elastic branch.",
+            remedy="Give a map with a finer pixel size, or a larger one, so that at least "
+                   f"{MAP_MIN_CONTACT_PX} pixels are in contact.",
+            contact_pixels=n_contact)
+        return contact
+    f = r.shape_factor
+    sev = Severity.INFO if 0.67 < f < 1.5 else Severity.CAUTION
+    flags.add(
+        Code.AREA_FRACTION_MODEL, sev,
+        f"Elastic contact solved on the measured map ({r.n}x{r.n} mirrored, "
+        f"{meta['size'] * 1e6:.3g} um; sigma {r.sigma * 1e9:.3g} nm, m {r.m:.3g}): its exact "
+        f"elastic h_c is {f:.2f}x what Mikic gives for the same map, and its real area "
+        f"{r.area_factor:.2f}x Mikic's. The elastic branch uses Mikic with your sigma and m "
+        f"times {f:.2f}."
+        + ("" if r.converged else " The solver did not fully converge.")
+        + (f" {meta['despiked_fraction']:.2%} of the map's points were spikes or dropouts "
+           f"and were removed first." if meta.get("despiked_fraction", 0) > 1e-3 else ""),
+        remedy=("A factor far from 1 means the surface is far from Gaussian (polished "
+                "plateaus read high, isolated peaks low). The map should be at least as "
+                "long as the contact spacing at this load, or the factor is uncertain."
+                if sev > Severity.INFO else None),
+        shape_factor=f, area_factor=r.area_factor)
+    h = make_derived(contact.h_c.si * f, unit="W/m2K", inputs=[contact.h_c], name="h_c",
+                     note=f"Mikic x {f:.3g} (elastic BEM on the measured map)")
+    xi = make_derived(contact.xi.si * r.area_factor, unit="-", inputs=[contact.xi], name="xi")
+    return dataclasses.replace(contact, h_c=h, xi=xi, model="mikic+map")
 
 
 def _fill_flatness_check(inputs: JointInputs, flags: FlagSet) -> None:

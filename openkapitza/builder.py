@@ -69,6 +69,8 @@ def build_joint(
     topography_height_unit: str = "um",
     topography_length_unit: str = "um",
     topography_combine: str = "median",
+    contact_map_a=None,
+    contact_map_b=None,
 ) -> JointInputs:
     """Assemble a JointInputs from values in laboratory units.
 
@@ -107,7 +109,11 @@ def build_joint(
     `topography_*` is a side's measured profile or height map (a file path for
     `contact.psd.load_topography`, a `ProfilePSD`, or a list of them for several maps
     of the same surface: median slope, spread flagged; a (path, dx_um) pair
-    gives a file its own pixel size). `topography_combine="stitch"` instead
+    gives a file its own pixel size). `contact_map_*` is a 2-D height map of a
+    side (path, (path, dx_um), or (array in m, dx in m)) used to solve the
+    elastic contact exactly (contact/bem.py, KB 55): the elastic branch is
+    then Mikic times that map's correction for its non-Gaussian shape. One map
+    is one rough side on a flat; two are summed. `topography_combine="stitch"` instead
     merges the files' spectra into one (different instruments, KB 54). Its spectrum is passed
     through the ISO stylus band to give the stylus-equivalent sigma and slope
     CMY was calibrated on (P0-12, KB 52). Numbers given explicitly win: a
@@ -260,7 +266,27 @@ def build_joint(
         z_q = Quantity.parse(float(z_trunc), "-", uncertainty=z_trunc_unc,
                              provenance=Provenance.USER_MEASURED, name="z_trunc")
 
+    extra = {}
+    if contact_map_a is not None or contact_map_b is not None:
+        import numpy as _np
+        from .contact.bem import composite_map, prepare_map, read_height_map
+
+        def cmap(item):
+            if isinstance(item, tuple) and isinstance(item[0], _np.ndarray):
+                return _np.asarray(item[0], float), float(item[1])
+            path, dx = (item if isinstance(item, tuple) else (item, topography_dx_um))
+            if dx is None:
+                raise ValueError("a contact map needs its pixel size: (path, dx_um) "
+                                 "or topography_dx_um")
+            return read_height_map(path, dx_um=dx, height_unit=topography_height_unit)
+
+        raw = [cmap(x) for x in (contact_map_a, contact_map_b) if x is not None]
+        Zc, dxc = composite_map(raw)
+        Z, dx, meta = prepare_map(Zc, dxc)
+        extra["contact_map"] = (Z, dx, meta)
+
     return JointInputs(
+        extra=extra,
         material_a=a,
         material_b=b,
         surface_a=surf(sigma_a_um, slope_a, topo_a),

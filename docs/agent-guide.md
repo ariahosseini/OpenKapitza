@@ -158,6 +158,7 @@ Every field, with its unit (other units are accepted and converted: `0.0008 mm`,
 | `topography_a`, `topography_b` | path to a profile or height-map file (2 columns x, z; 1 column z; matrix; `.npy`); several maps comma-separated (recommended: median slope, spread reported, one map is flagged CAUTION) | bare, when that side's slope is blank | none: slope estimated from roughness. With a file, the slope is the stylus-equivalent one from its spectrum (KB 52) |
 | `topography_dx_um` | µm, sample spacing / pixel size | with a 1-column or map file | read from a 2-column file |
 | `topography_height_unit` | um / nm / m / mm | with a file | um |
+| `contact_map` | path@pixel_um of a 2-D height map | with a topography file | none: Mikic alone. With a map, an elastic pair's h_c is Mikic times the map's exact-elastic correction (KB 55) |
 | `topography_combine` | median / stitch | with several files | median: maps of one instrument, median slope; stitch: spectra of different instruments joined into one (KB 54) |
 | `slope_instrument` | stylus / optical / afm / unknown | when a slope is given | unknown (no flag); optical or AFM is flagged as likely over-predicting h_c (KB 24) |
 | `medium` | vacuum / air / N2 / He / Ar / H2 | bare | air |

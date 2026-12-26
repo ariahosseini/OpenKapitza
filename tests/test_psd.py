@@ -370,6 +370,15 @@ class Agent(unittest.TestCase):
         j = build_joint(**kw)
         self.assertEqual(j.surface_a.m.provenance, Provenance.COMPUTED)
 
+    def test_contact_map_question_and_kwargs(self):
+        it = self._intake(None)
+        self.assertNotIn("contact_map", [f.name for f in it.applicable()])
+        it.set("topography_a", "/tmp/a.npy")
+        self.assertIn("contact_map", [f.name for f in it.applicable()])
+        it.set("topography_dx_um", "0.5")
+        it.set("contact_map", "/tmp/a.npy@0.5")
+        self.assertEqual(it.build_kwargs()["contact_map_a"], ("/tmp/a.npy", 0.5))
+
     def test_per_file_pixel_size_and_stitch_choice(self):
         d = Path(tempfile.mkdtemp())
         np.save(d / "a.npy", np.array(synth_profiles(TRUE, 1024, 0.5e-6, 4)))

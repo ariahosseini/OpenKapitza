@@ -35,7 +35,7 @@ Rough times are working time here; compute time is separate. Updated as items cl
 |---|---|---|
 | D-1 | ~~Stitch spectra from several instruments into one PSD (P0-12b)~~ **done 26 Dec (KB §54)** | — |
 | D-2 | ~~Despike optical maps~~ **done 26 Dec (KB §54)**: spikes reported both ways, `clean=True` to remove | — |
-| D-3 | Elastic h_c straight from a measured map (expose `contact/bem.py` in the tool and agent) | ~1 h |
+| D-3 | ~~Elastic h_c straight from a measured map~~ **done 26 Dec (KB §55)**: `contact_map_a/b`, shape factor on Mikic | — |
 | D-4 | S-7 water / organic layer at the contact: structures, force-field mixing, NEMD decks, tests | ~2–3 h, then laptop runs of a few hours |
 | D-5 | S-8 native oxide on metal (Al₂O₃ on Al, ReaxFF or COMB): builder, decks, gate, tests | ~2–3 h, then overnight laptop or cloud runs |
 | D-6 | User study (P3-3): protocol, tasks, questionnaire, result template | ~1–2 h prep, then participants' time |

@@ -67,3 +67,64 @@ class Params(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FromMap(unittest.TestCase):
+    def test_prepare_mirrors_and_levels(self):
+        from openkapitza.contact.bem import prepare_map
+        z = self_affine_map(64, 1e-5, 0.8, 1e-8, seed=1)
+        z = z + np.linspace(0, 1e-7, 64)[None, :]          # a tilt
+        z[3, 3] = np.nan
+        Z, dx, meta = prepare_map(z, 1e-5 / 64)
+        self.assertEqual(Z.shape, (128, 128))
+        self.assertTrue(np.isfinite(Z).all())
+        np.testing.assert_allclose(Z[:, :64], Z[:, 64:][:, ::-1])
+        self.assertLess(abs(np.polyfit(np.arange(64), Z[:64, :64].mean(0), 1)[0]) * 64, 2e-9)
+
+    def test_composite_of_two_maps(self):
+        from openkapitza.contact.bem import composite_map
+        a = np.ones((40, 40))
+        b = np.zeros((80, 80))
+        b[:, 40:] = 1.0                                   # finer pitch, covers 2x the area
+        Z, dx = composite_map([(a, 1.0), (b, 0.5)])
+        self.assertEqual(Z.shape, (40, 40))
+        self.assertEqual(dx, 1.0)
+        self.assertAlmostEqual(Z[:, :19].mean() - Z[:, 21:].mean(), 1.0, places=6)
+
+    def test_joint_uses_the_map_and_is_fast(self):
+        import time
+        from openkapitza import build_joint, run_continuum
+        z = self_affine_map(128, 20e-6, 0.8, 10e-9, seed=2)
+        kw = dict(sigma_a_um=0.01, sigma_b_um=0.0, slope_a=0.01, slope_b=0.0,
+                  pressure_MPa=20, temperature_K=300)
+        plain = run_continuum(build_joint("Si", "Si", **kw), with_uncertainty=False)
+        t = time.time()
+        r = run_continuum(build_joint("Si", "Si", contact_map_a=(z, 20e-6 / 128), **kw))
+        self.assertLess(time.time() - t, 20)
+        f = next(x for x in r.flags.flags if "measured map" in x.message)
+        sf = f.context["shape_factor"]
+        ratio = (r.branches["elastic"].h_joint.si / plain.branches["elastic"].h_joint.si)
+        self.assertLess(abs(math.log(ratio)), abs(math.log(sf)) + 1e-6)   # Kapitza dilutes it
+        self.assertGreater(sf, 0.4)
+        self.assertLess(sf, 1.6)
+
+    def test_too_light_a_load_leaves_mikic_alone(self):
+        from openkapitza import build_joint, run_continuum
+        z = self_affine_map(64, 20e-6, 0.8, 10e-9, seed=2)
+        kw = dict(sigma_a_um=0.01, sigma_b_um=0.0, slope_a=0.01, slope_b=0.0,
+                  pressure_MPa=0.1, temperature_K=300)
+        plain = run_continuum(build_joint("Si", "Si", **kw), with_uncertainty=False)
+        r = run_continuum(build_joint("Si", "Si", contact_map_a=(z, 20e-6 / 64), **kw),
+                          with_uncertainty=False)
+        self.assertTrue(any("not used" in x.message for x in r.flags.flags))
+        self.assertAlmostEqual(r.branches["elastic"].h_joint.si,
+                               plain.branches["elastic"].h_joint.si, delta=1e-6 * 1e9)
+
+    def test_plastic_joint_ignores_the_map(self):
+        from openkapitza import build_joint, run_continuum
+        z = self_affine_map(64, 20e-6, 0.8, 1e-6, seed=2)
+        r = run_continuum(build_joint("Al6061", "Al6061", sigma_a_um=1, sigma_b_um=1,
+                                      slope_a=0.1, slope_b=0.1, pressure_MPa=1,
+                                      temperature_K=300, contact_map_a=(z, 20e-6 / 64)),
+                          with_uncertainty=False)
+        self.assertTrue(any("not used" in x.message for x in r.flags.flags))

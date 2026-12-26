@@ -209,3 +209,152 @@ def mikic_elastic(sigma: float, m: float, P: float, E_star: float, k_s: float) -
     from .cmy import _MIKIC_EXPONENT, _MIKIC_PREFACTOR
     return (_MIKIC_PREFACTOR * k_s * (m / sigma)
             * (math.sqrt(2.0) * P / (m * E_star)) ** _MIKIC_EXPONENT)
+
+
+# --------------------------------------------------------------------------
+# Measured maps (D-3, KB 55)
+# --------------------------------------------------------------------------
+
+def read_height_map(path, *, dx_um: float, height_unit: str = "um"):
+    """(Z in m, dx in m) from an .npy map or a numeric text matrix (Gwyddion export)."""
+    from pathlib import Path
+    from .psd import _UNITS
+    p = Path(path)
+    hs = _UNITS[height_unit]
+    if p.suffix.lower() == ".npy":
+        Z = np.load(p)
+    else:
+        rows = []
+        for line in p.read_text(errors="replace").splitlines():
+            s = line.strip()
+            if not s or s[0] in "#;" or s[0].isalpha():
+                continue
+            try:
+                rows.append([float(v) for v in s.replace(",", " ").replace(";", " ").split()])
+            except ValueError:
+                continue
+        width = max(set(len(r) for r in rows), key=[len(r) for r in rows].count)
+        Z = np.array([r for r in rows if len(r) == width], float)
+    Z = np.asarray(Z, float)
+    if Z.ndim != 2 or min(Z.shape) < 32:
+        raise ValueError(f"{p.name}: an elastic contact solve needs a 2-D map of >= 32 x 32")
+    return Z * hs, dx_um * 1e-6
+
+
+def _block_mean(Z: np.ndarray, s: int) -> np.ndarray:
+    n0, n1 = (Z.shape[0] // s) * s, (Z.shape[1] // s) * s
+    return Z[:n0, :n1].reshape(n0 // s, s, n1 // s, s).mean((1, 3))
+
+
+def prepare_map(Z: np.ndarray, dx: float, *, n_max: int = 160, clean: bool = True
+                ) -> tuple[np.ndarray, float, dict]:
+    """A measured map made ready for the periodic solver.
+
+    Spikes and dropouts removed (`psd.despike`: a single optical spike would
+    carry the whole load), cropped square, block-averaged to <= n_max pixels,
+    plane-levelled, and mirrored to 2n x 2n so it is periodic without an edge
+    step. Mirroring doubles the area but adds no new wavelengths.
+    """
+    from .psd import despike
+    Z = np.array(Z, float)
+    frac = 0.0
+    if clean:
+        Z, frac = despike(Z)
+    elif not np.isfinite(Z).all():
+        Z[~np.isfinite(Z)] = np.nanmean(Z)
+    n = min(Z.shape)
+    Z = Z[:n, :n]
+    s = max(1, int(math.ceil(n / n_max)))
+    if s > 1:
+        Z = _block_mean(Z, s)
+        dx *= s
+    yy, xx = np.mgrid[:Z.shape[0], :Z.shape[1]]
+    A = np.c_[xx.ravel(), yy.ravel(), np.ones(xx.size)]
+    c = np.linalg.lstsq(A, Z.ravel(), rcond=None)[0]
+    Z = Z - (A @ c).reshape(Z.shape)
+    Z = np.block([[Z, Z[:, ::-1]], [Z[::-1, :], Z[::-1, ::-1]]])
+    return Z, dx, dict(despiked_fraction=frac, block=s, size=n * dx / s * s)
+
+
+def composite_map(maps) -> tuple[np.ndarray, float]:
+    """Sum of two sides' maps on a common grid (the composite rigid surface).
+
+    The second map is linearly resampled onto the first's pitch over their
+    common area, and its heights are flipped (it faces the other way).
+    One map alone is taken as one rough side against a flat.
+    """
+    maps = list(maps)
+    if len(maps) == 1:
+        return maps[0]
+    (Za, dxa), (Zb, dxb) = maps
+    La = min(Za.shape) * dxa
+    Lb = min(Zb.shape) * dxb
+    L = min(La, Lb)
+    n = int(L / dxa)
+    Za = Za[:n, :n]
+    x = np.arange(n) * dxa
+    xb = np.arange(Zb.shape[1]) * dxb
+    yb = np.arange(Zb.shape[0]) * dxb
+    tmp = np.array([np.interp(x, xb, row) for row in Zb])            # along x
+    Zb2 = np.array([np.interp(x, yb, col) for col in tmp.T]).T       # along y
+    return Za - Za.mean() - (Zb2 - Zb2.mean()), dxa
+
+
+@dataclass
+class MapElastic:
+    """Elastic contact of a measured surface at one pressure, and Mikic on the same map."""
+
+    h_c: float               # W/m^2K for the map itself
+    area_fraction: float
+    sigma: float             # the prepared map's
+    m: float
+    mikic: float             # Mikic with the map's own sigma and m
+    shape_factor: float      # h_c / mikic: the correction carried to the stylus inputs
+    area_factor: float       # BEM area / Mikic group sqrt(2) P / (m E*), same map
+    converged: bool
+    n: int
+
+
+_CACHE: dict = {}
+
+
+def map_elastic(Z: np.ndarray, dx: float, E_star: float, k_s: float, P: float, *,
+                key=None) -> MapElastic:
+    """Barber/BEM elastic h_c for a prepared map, with Mikic on the same map.
+
+    The ratio of the two (`shape_factor`) is what the map says about Mikic's
+    Gaussian assumption for this surface; it depends on P / E* only and
+    slowly, so with a `key` it is reused within +-30 % of P / E* (the
+    uncertainty sampling would otherwise re-solve for every sample).
+    """
+    sk = ("sp", key)
+    if key is not None and sk in _CACHE:
+        sp = _CACHE[sk]
+    else:
+        sp = surface_parameters(Z, dx)
+        if key is not None:
+            _CACHE[sk] = sp
+    x = P / E_star
+    hit = None
+    if key is not None:
+        for (k0, x0), val in _CACHE.items():
+            # the factor varies slowly with load: reuse it within +-30 % of P/E*
+            if k0 == key and k0 != "sp" and isinstance(x0, float) \
+                    and abs(math.log(x / x0)) < math.log(1.3):
+                hit = val
+                break
+    ck = None if key is None else (key, x)
+    if hit is not None:
+        f, A, conv = hit
+    else:
+        # dimensionless solve: E* = 1, k_s = 1, then scale by k_s / E* (exact)
+        r = elastic_conductance(Z, dx, 1.0, 1.0, [x], rel_step=0.1)[0]
+        hm = mikic_elastic(sp["sigma"], sp["m"], x, 1.0, 1.0)
+        f, A, conv = r.h_c / hm, r.area_fraction, r.converged
+        if ck is not None:
+            _CACHE[ck] = (f, A, conv)
+    hm = mikic_elastic(sp["sigma"], sp["m"], P, E_star, k_s)
+    group = math.sqrt(2.0) * x / sp["m"]
+    return MapElastic(h_c=f * hm, area_fraction=A, sigma=sp["sigma"], m=sp["m"],
+                      mikic=hm, shape_factor=f, area_factor=A / group,
+                      converged=conv, n=Z.shape[0])

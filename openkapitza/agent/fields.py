@@ -224,6 +224,14 @@ FIELDS: list[Field] = [
           kind="choice", choices=("um", "nm", "m", "mm"),
           applies=lambda a: bare(a) and bool(a.get("topography_a") or a.get("topography_b")),
           required=no, default="um", default_reason="the common profilometer unit"),
+    Field("contact_map", "Use one of the height maps (2-D) to solve the elastic contact "
+          "exactly? Give its path (path@pixel_um), or leave blank.",
+          "If the pair turns out elastic, the map's exact elastic solution corrects Mikic's "
+          "correlation for the surface's real shape: polished, plateau-like surfaces "
+          "conduct more than the Gaussian model says (KB 53, 55).",
+          kind="text", applies=lambda a: bare(a) and bool(a.get("topography_a")
+                                                          or a.get("topography_b")),
+          required=no, default_reason="Mikic's Gaussian correlation alone"),
     Field("topography_combine", "The files: several maps from the same instrument "
           "(median), or different instruments to join into one spectrum (stitch)?",
           "Maps from one instrument are compared and the median slope used. Spectra from "
