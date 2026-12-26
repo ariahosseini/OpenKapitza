@@ -25,8 +25,8 @@ def build_joint(
     material_a: str,
     material_b: str,
     *,
-    sigma_a_um: float,
-    sigma_b_um: float,
+    sigma_a_um: float | None = None,
+    sigma_b_um: float | None = None,
     pressure_MPa: float,
     temperature_K: float,
     slope_a: float | None = None,
@@ -63,6 +63,11 @@ def build_joint(
     doping_b_cm3: float | None = None,
     doping_type_a: str | None = None,
     doping_type_b: str | None = None,
+    topography_a=None,
+    topography_b=None,
+    topography_dx_um: float | None = None,
+    topography_height_unit: str = "um",
+    topography_length_unit: str = "um",
 ) -> JointInputs:
     """Assemble a JointInputs from values in laboratory units.
 
@@ -97,8 +102,16 @@ def build_joint(
     load-dependent indentation (10-200 gf) on YOUR surfaces. Measured values
     beat the database: hardness is its least reliable field, and Cu and pure
     Al have no published c1/c2 at all (knowledge base 12.11).
+
+    `topography_*` is a side's measured profile or height map (a file path for
+    `contact.psd.load_topography`, or a `ProfilePSD`). Its spectrum is passed
+    through the ISO stylus band to give the stylus-equivalent sigma and slope
+    CMY was calibrated on (P0-12, KB 52). Numbers given explicitly win: a
+    measured `sigma_*_um` is kept and only the slope is taken from the
+    spectrum, which is the recommended split for AFM data (an AFM scan is too
+    short to see the waviness that sets sigma).
     """
-    flags = flags or FlagSet()
+    flags = flags if flags is not None else FlagSet()
     a = load_material(material_a, flags)
     b = load_material(material_b, flags)
     for mat, hv, c1, c2, side in ((a, Hv_a_GPa, c1_a_GPa, c2_a, "a"),
@@ -137,18 +150,39 @@ def build_joint(
         a.Hv = a.Hv.with_(uncertainty=a.Hv.si * hardness_rel_unc)
         b.Hv = b.Hv.with_(uncertainty=b.Hv.si * hardness_rel_unc)
 
-    def surf(sigma_um: float, slope: float | None) -> SurfaceSpec:
-        s = Quantity.parse(
-            sigma_um, "um", rel_uncertainty=sigma_rel_unc,
-            provenance=Provenance.USER_MEASURED, name="sigma",
-        )
+    def topo(source, side: str):
+        if source is None:
+            return None
+        from .contact.psd import ProfilePSD, load_topography, stylus_equivalent
+        psd = source if isinstance(source, ProfilePSD) else load_topography(
+            source, dx_um=topography_dx_um, height_unit=topography_height_unit,
+            length_unit=topography_length_unit)
+        return stylus_equivalent(psd, flags, side=side.upper(), instrument=slope_instrument)
+
+    topo_a, topo_b = topo(topography_a, "a"), topo(topography_b, "b")
+    for sig, t, side in ((sigma_a_um, topo_a, "a"), (sigma_b_um, topo_b, "b")):
+        if sig is None and t is None:
+            raise ValueError(f"surface {side}: give sigma_{side}_um or topography_{side}")
+
+    def surf(sigma_um: float | None, slope: float | None, t=None) -> SurfaceSpec:
+        if sigma_um is not None:
+            s = Quantity.parse(
+                sigma_um, "um", rel_uncertainty=sigma_rel_unc,
+                provenance=Provenance.USER_MEASURED, name="sigma",
+            )
+        else:
+            s = t.sigma
         m = None
+        inst = slope_instrument
         if slope is not None:
             m = Quantity.parse(
                 slope, "-", rel_uncertainty=slope_rel_unc,
                 provenance=Provenance.USER_MEASURED, name="m",
             )
-        return SurfaceSpec(sigma=s, m=m, slope_instrument=slope_instrument)
+        elif t is not None:
+            m = t.m
+            inst = "stylus-equivalent (PSD)"
+        return SurfaceSpec(sigma=s, m=m, slope_instrument=inst)
 
     gas_spec = None
     if gas is not None:
@@ -184,11 +218,15 @@ def build_joint(
 
     z_q = None
     if z_trunc == "reference":
-        if slope_a is None or slope_b is None:
+        sa = sigma_a_um if sigma_a_um is not None else topo_a.sigma.si * 1e6
+        sb = sigma_b_um if sigma_b_um is not None else topo_b.sigma.si * 1e6
+        ma = slope_a if slope_a is not None else (topo_a.m.si if topo_a else None)
+        mb = slope_b if slope_b is not None else (topo_b.m.si if topo_b else None)
+        if ma is None or mb is None:
             raise ValueError('z_trunc="reference" needs slope_a and slope_b: the '
                              "published truncation levels are tabulated against sigma/m")
         from .contact.truncated import reference_truncation
-        som = (sigma_a_um ** 2 + sigma_b_um ** 2) ** 0.5 / (slope_a ** 2 + slope_b ** 2) ** 0.5
+        som = (sa ** 2 + sb ** 2) ** 0.5 / (ma ** 2 + mb ** 2) ** 0.5
         look = reference_truncation(material_a, som, flags) or reference_truncation(
             material_b, som, flags)
         if look is None:
@@ -205,8 +243,8 @@ def build_joint(
     return JointInputs(
         material_a=a,
         material_b=b,
-        surface_a=surf(sigma_a_um, slope_a),
-        surface_b=surf(sigma_b_um, slope_b),
+        surface_a=surf(sigma_a_um, slope_a, topo_a),
+        surface_b=surf(sigma_b_um, slope_b, topo_b),
         pressure=Quantity.parse(
             pressure_MPa, "MPa", rel_uncertainty=pressure_rel_unc,
             provenance=Provenance.USER_MEASURED, name="P",

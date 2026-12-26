@@ -894,3 +894,19 @@
     Open on UWSpace. Source of the headline benchmark set (taken so far via
     Bahrami's thesis appendix); the original may hold the Zr-alloy and
     gas-filled runs not yet used. Low priority.
+
+- key: jacobs2017psd
+  cite: 'T. D. B. Jacobs, T. Junge & L. Pastewka, "Quantitative characterization of surface topography using spectral analysis", Surf. Topogr.: Metrol. Prop. 5, 013001 (2017); arXiv:1607.03040'
+  status: partial
+  url: https://arxiv.org/abs/1607.03040
+  topics: [roughness power spectrum, PSD conventions, slope, tip radius, self-affine, Hurst exponent]
+  used_for: contact/psd.py (PSD convention conversion, slope set by the short cutoff, tip limit)
+  findings: >
+    One-sided 1D PSD convention h_rms^2 = (1/pi) integral C dq (Eq. 2), 2 pi
+    times ours; rms slope of a self-affine surface depends only on the short
+    cutoff q_s (Eq. 8); a spherical tip samples wavelengths down to about
+    2 pi sqrt(chi R_tip) (Eq. 16), and the tip-limited spectrum goes as
+    q^-4 in 1D (Eq. 17), a signature to trim before fitting H. Stylus tips
+    2-10 um, sharp AFM tips 3-5 nm. Read in parts via the arXiv text.
+  kb: ["52"]
+

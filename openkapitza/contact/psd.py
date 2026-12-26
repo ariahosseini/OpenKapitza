@@ -1,0 +1,512 @@
+"""Surface-spectrum (PSD) route to the CMY roughness and slope (open issue P0-12).
+
+CMY's constants were fitted to (sigma, m) pairs read off stylus profilometer
+traces. Both numbers depend on the band of wavelengths the instrument passes:
+for a self-affine surface the profile PSD falls as q^-(1+2H), so sigma is set
+by the longest wavelengths kept and the rms slope by the shortest
+(Persson et al. 2005, 2010; Jacobs, Junge & Pastewka 2017). An AFM map of a
+polished die therefore reports a slope several times what a stylus would,
+and feeding it to CMY over-predicts h_c in proportion.
+
+This module takes any height data (a line profile, a height map, or a
+parametric self-affine spectrum), forms the profile (line-scan) PSD, and
+integrates it through the stylus bandwidth of ISO 3274 / ISO 4288 with the
+ISO 16610-21 Gaussian filters. The result is the "stylus-equivalent" (sigma,
+m) pair, the one CMY was calibrated on, reported next to the unfiltered
+values so the instrument effect is visible.
+
+Conventions. All spectra here are PROFILE (1D) PSDs, one-sided in q >= 0,
+normalised so that
+
+    h_rms^2     = 2 * integral_0^inf C1(q) dq
+    slope_rms^2 = 2 * integral_0^inf q^2 C1(q) dq
+
+with q = 2 pi / lambda in rad/m and C1 in m^3 (Jacobs, Junge & Pastewka 2017,
+Eq. 2, use a PSD 2 pi times this one; `psd_from_table` converts). For an
+isotropic surface the
+line-scan PSD is the same in every direction, so averaging the rows (and
+columns) of a map gives the spectrum a stylus trace would see. CMY's m is the
+mean ABSOLUTE profile slope; for Gaussian slopes m = sqrt(2/pi) * slope_rms.
+
+What is not modelled: the stylus tip's own mechanical filtering (ISO 3274
+sizes lambda_s so that the filter, not the tip, sets the short cutoff; a
+2 um tip follows wavelengths down to ~2 pi sqrt(R_tip h_rms), Jacobs et al.
+2017 Eq. 16, which is below 2.5 um for sub-micron roughness), tip
+convolution artefacts in AFM data, and non-Gaussian slope distributions.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from ..schema import Confidence, FlagSet, Provenance, Quantity, Severity
+from ..schema.flags import Code
+
+_trapz = getattr(np, "trapezoid", None) or np.trapz  # numpy < 2 has only trapz
+
+# ISO 16610-21 Gaussian profile filter: transmission of the mean line at
+# wavelength lambda is exp(-pi (alpha lambda_c / lambda)^2), alpha = sqrt(ln2/pi),
+# so 50 % of the amplitude passes at the cutoff.
+ALPHA = math.sqrt(math.log(2.0) / math.pi)
+MEAN_ABS_OVER_RMS = math.sqrt(2.0 / math.pi)
+RA_OVER_RQ = math.sqrt(2.0 / math.pi)     # Gaussian heights
+
+# ISO 4288 Table 1 (non-periodic profiles): Ra range (um) -> lambda_c (mm);
+# ISO 3274 Table 1: lambda_c -> lambda_s (um) and maximum tip radius (um).
+ISO_BANDS = (
+    # Ra_lo,  Ra_hi,  lambda_c mm, lambda_s um, r_tip um
+    (0.0,     0.02,   0.08,        2.5,         2.0),
+    (0.02,    0.1,    0.25,        2.5,         2.0),
+    (0.1,     2.0,    0.8,         2.5,         2.0),
+    (2.0,     10.0,   2.5,         8.0,         5.0),
+    (10.0,    math.inf, 8.0,       25.0,        10.0),
+)
+
+
+@dataclass(frozen=True)
+class StylusBand:
+    """A stylus measurement bandwidth: Gaussian high-pass at lambda_c, low-pass at lambda_s."""
+
+    lambda_c: float        # m, long-wavelength cutoff (roughness / waviness split)
+    lambda_s: float        # m, short-wavelength cutoff
+    tip_radius: float      # m, ISO 3274 maximum tip radius for this band (reported only)
+    source: str = "ISO 4288 / ISO 3274"
+
+    def power_weight(self, q: np.ndarray) -> np.ndarray:
+        """Fraction of PSD power the band passes at wavenumber q (amplitude transmission squared)."""
+        q = np.asarray(q, float)
+        lam = np.where(q > 0, 2 * np.pi / np.maximum(q, 1e-300), np.inf)
+        high = 1.0 - np.exp(-np.pi * (ALPHA * self.lambda_c / lam) ** 2)
+        low = np.exp(-np.pi * (ALPHA * self.lambda_s / lam) ** 2)
+        return (high * low) ** 2
+
+    @property
+    def q_lo(self) -> float:
+        """Wavenumber below which the band passes < 1 % of the power."""
+        return 2 * np.pi / self.lambda_c * 0.12
+
+    @property
+    def q_hi(self) -> float:
+        """Wavenumber above which the band passes < 1e-6 of the power."""
+        return 2 * np.pi / self.lambda_s * 2.5
+
+
+def iso_band_for_Ra(Ra_um: float) -> StylusBand:
+    """The ISO 4288 / 3274 stylus band for a profile of arithmetic roughness Ra (um)."""
+    for lo, hi, lc_mm, ls_um, tip_um in ISO_BANDS:
+        if lo < Ra_um <= hi or (Ra_um <= 0 and lo == 0.0):
+            return StylusBand(lc_mm * 1e-3, ls_um * 1e-6, tip_um * 1e-6)
+    lo, hi, lc_mm, ls_um, tip_um = ISO_BANDS[-1]
+    return StylusBand(lc_mm * 1e-3, ls_um * 1e-6, tip_um * 1e-6)
+
+
+# --------------------------------------------------------------------------
+# Spectra
+# --------------------------------------------------------------------------
+
+@dataclass
+class ProfilePSD:
+    """A tabulated one-sided profile PSD C1(q) on q > 0, with optional power-law tails.
+
+    `tail_lo` / `tail_hi` are (C_ref, q_ref, exponent) power laws used outside
+    the tabulated range when integration needs it; None means zero there.
+    """
+
+    q: np.ndarray
+    C: np.ndarray
+    source: str = ""
+    tail_lo: tuple[float, float, float] | None = None
+    tail_hi: tuple[float, float, float] | None = None
+    meta: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        q = np.asarray(self.q, float)
+        C = np.asarray(self.C, float)
+        keep = (q > 0) & np.isfinite(C) & (C > 0)
+        order = np.argsort(q[keep])
+        self.q, self.C = q[keep][order], C[keep][order]
+        if self.q.size < 4:
+            raise ValueError("a PSD needs at least 4 positive points")
+
+    @property
+    def q_min(self) -> float:
+        return float(self.q[0])
+
+    @property
+    def q_max(self) -> float:
+        return float(self.q[-1])
+
+    def evaluate(self, q: np.ndarray) -> np.ndarray:
+        """C1 at q: log-log interpolation inside, power-law tails (or 0) outside."""
+        q = np.asarray(q, float)
+        out = np.zeros_like(q)
+        inside = (q >= self.q_min) & (q <= self.q_max)
+        out[inside] = np.exp(np.interp(np.log(q[inside]), np.log(self.q), np.log(self.C)))
+        for tail, mask in ((self.tail_lo, q < self.q_min), (self.tail_hi, q > self.q_max)):
+            if tail is not None and mask.any():
+                C0, q0, p = tail
+                out[mask] = C0 * (q[mask] / q0) ** p
+        return out
+
+    def fit_power_law(self, q_lo: float | None = None, q_hi: float | None = None
+                      ) -> tuple[float, float, float]:
+        """Least-squares log-log line over [q_lo, q_hi]: returns (exponent, C at q_hi, q_hi).
+
+        A self-affine profile has exponent -(1 + 2H).
+        """
+        q_lo = q_lo or self.q_min
+        q_hi = q_hi or self.q_max
+        m = (self.q >= q_lo) & (self.q <= q_hi)
+        if m.sum() < 4:
+            raise ValueError("fewer than 4 PSD points in the fit range")
+        lq, lC = np.log(self.q[m]), np.log(self.C[m])
+        p, b = np.polyfit(lq, lC, 1)
+        return float(p), float(np.exp(b + p * math.log(q_hi))), float(q_hi)
+
+    def hurst(self, q_lo: float | None = None, q_hi: float | None = None) -> float:
+        p, _, _ = self.fit_power_law(q_lo, q_hi)
+        return (-p - 1.0) / 2.0
+
+
+def psd_from_table(q, C, *, convention: str = "openkapitza", source: str = "table") -> ProfilePSD:
+    """A tabulated profile PSD, e.g. exported from contact.engineering or Gwyddion.
+
+    `convention="jacobs2017"` takes the one-sided 1D PSD of Jacobs, Junge &
+    Pastewka (2017), Eq. 2 (h_rms^2 = (1/pi) integral_0 C dq, C = |h~|^2 / L),
+    which is 2 pi times ours; "openkapitza" is the module's own convention.
+    q in rad/m, C in m^3.
+    """
+    C = np.asarray(C, float)
+    if convention == "jacobs2017":
+        C = C / (2 * np.pi)
+    elif convention != "openkapitza":
+        raise ValueError('convention must be "openkapitza" or "jacobs2017"')
+    return ProfilePSD(np.asarray(q, float), C, source=source,
+                      meta=dict(convention=convention))
+
+
+def self_affine_psd(*, H: float, h_rms: float, q_r: float, q_s: float,
+                    q_L: float | None = None, n: int = 2000) -> ProfilePSD:
+    """Parametric self-affine profile PSD: flat below the roll-off q_r, then q^-(1+2H) up to q_s.
+
+    `h_rms` is the rms height of the whole spectrum (q_L to q_s); q_L (default
+    q_r / 10) is the longest wavelength present. This is the 1D (line-scan)
+    convention; a 2D spectrum C2 ~ q^-2(1+H) gives the same H.
+    """
+    if not 0.0 < H < 1.0:
+        raise ValueError("Hurst exponent must be in (0, 1)")
+    if not 0 < q_r < q_s:
+        raise ValueError("need 0 < q_r < q_s")
+    q_L = q_L or q_r / 10.0
+    q = np.geomspace(q_L, q_s, n)
+    shape = np.where(q < q_r, 1.0, (q / q_r) ** (-(1.0 + 2.0 * H)))
+    h2_unit = 2.0 * _trapz(shape, q)
+    C = shape * h_rms ** 2 / h2_unit
+    return ProfilePSD(q, C, source=f"self-affine H={H:g}",
+                      meta=dict(H=H, q_r=q_r, q_s=q_s, q_L=q_L, h_rms=h_rms))
+
+
+def _detrend(z: np.ndarray) -> np.ndarray:
+    x = np.arange(z.size, dtype=float)
+    a, b = np.polyfit(x, z, 1)
+    return z - (a * x + b)
+
+
+def psd_from_profiles(profiles, dx: float, *, source: str = "profile") -> ProfilePSD:
+    """Average one-sided PSD of one or more equally spaced line profiles (heights in m).
+
+    Each profile is detrended (linear) and Hann-windowed; the window's power
+    loss is corrected so that 2 * sum(C dq) equals the detrended variance.
+    The zero and Nyquist bins and the lowest non-zero bin (window leakage)
+    are dropped.
+    """
+    if isinstance(profiles, np.ndarray) and profiles.ndim == 1:
+        profiles = [profiles]
+    acc = None
+    count = 0
+    N0 = None
+    for z in profiles:
+        z = np.asarray(z, float)
+        z = z[np.isfinite(z)]
+        if z.size < 16:
+            continue
+        if N0 is None:
+            N0 = z.size
+        if z.size != N0:
+            z = z[:N0] if z.size > N0 else None
+            if z is None:
+                continue
+        zd = _detrend(z)
+        w = np.hanning(N0)
+        W = np.mean(w ** 2)
+        F = np.fft.rfft(zd * w)
+        P = (dx / (2 * np.pi * N0 * W)) * np.abs(F) ** 2
+        acc = P if acc is None else acc + P
+        count += 1
+    if acc is None:
+        raise ValueError("no usable profile (need >= 16 finite points)")
+    acc /= count
+    q = 2 * np.pi * np.fft.rfftfreq(N0, d=dx)
+    sl = slice(2, -1)                 # drop DC, first (leaky) bin, Nyquist
+    return ProfilePSD(q[sl], acc[sl], source=source,
+                      meta=dict(dx=dx, n_points=N0, n_profiles=count,
+                                length=N0 * dx))
+
+
+def psd_from_map(Z: np.ndarray, dx: float, dy: float | None = None, *,
+                 source: str = "map") -> ProfilePSD:
+    """Line-scan PSD of a height map (m): rows along x, plus columns along y when the pitch matches.
+
+    Isotropy is assumed (and checked loosely: rows and columns are averaged
+    only when dy == dx; otherwise rows alone are used).
+    """
+    Z = np.asarray(Z, float)
+    if Z.ndim != 2:
+        raise ValueError("a height map must be 2-D")
+    dy = dx if dy is None else dy
+    rows = list(Z)
+    if math.isclose(dx, dy, rel_tol=1e-6) and Z.shape[0] == Z.shape[1]:
+        rows += list(Z.T)
+    psd = psd_from_profiles(rows, dx, source=source)
+    psd.meta.update(map_shape=Z.shape)
+    return psd
+
+
+# --------------------------------------------------------------------------
+# Moments and the stylus-equivalent pair
+# --------------------------------------------------------------------------
+
+def band_moments(psd: ProfilePSD, band: StylusBand | None = None, *,
+                 n: int = 4000) -> dict:
+    """h_rms and slope_rms passed by `band` (None: unfiltered) and the share from the tails.
+
+    Integrates on a log grid from below q_min (or the band's floor) to above
+    q_max (or the band's ceiling). Outside the tabulated range the PSD uses its
+    tails if set, else zero; the share of each moment that came from outside
+    the data is returned so the caller can flag extrapolation.
+    """
+    lo = min(psd.q_min, band.q_lo) if band else psd.q_min
+    hi = max(psd.q_max, band.q_hi) if band else psd.q_max
+    if band:
+        lo = max(lo, band.q_lo * 1e-2)
+        hi = min(hi, band.q_hi * 4)
+    q = np.geomspace(lo, hi, n)
+    C = psd.evaluate(q)
+    w = band.power_weight(q) if band else np.ones_like(q)
+    outside = (q < psd.q_min) | (q > psd.q_max)
+    h2 = 2 * _trapz(w * C, q)
+    s2 = 2 * _trapz(w * C * q ** 2, q)
+    h2_out = 2 * _trapz(np.where(outside, w * C, 0.0), q)
+    s2_out = 2 * _trapz(np.where(outside, w * C * q ** 2, 0.0), q)
+    return dict(h_rms=math.sqrt(max(h2, 0.0)), slope_rms=math.sqrt(max(s2, 0.0)),
+                h_extrapolated=h2_out / h2 if h2 > 0 else 0.0,
+                slope_extrapolated=s2_out / s2 if s2 > 0 else 0.0)
+
+
+@dataclass
+class StylusEquivalent:
+    """Result of `stylus_equivalent`: CMY inputs plus what the instrument saw."""
+
+    sigma: Quantity                 # rms height in the stylus band, m
+    m: Quantity                     # mean absolute profile slope in the stylus band
+    band: StylusBand
+    sigma_full: float               # rms height of the data as given, m
+    m_full: float                   # mean absolute slope of the data as given
+    hurst: float | None
+    slope_extrapolated: float       # share of the band's slope^2 from outside the data
+    height_extrapolated: float
+
+    @property
+    def slope_ratio(self) -> float:
+        """Unfiltered over stylus-equivalent slope: the over-prediction CMY would suffer."""
+        return self.m_full / self.m.si if self.m.si > 0 else math.inf
+
+    def summary(self) -> str:
+        H = f"H = {self.hurst:.2f}, " if self.hurst is not None else ""
+        return (f"stylus-equivalent sigma = {self.sigma.si * 1e6:.4g} um, "
+                f"m = {self.m.si:.4g} (band {self.band.lambda_s * 1e6:g} um - "
+                f"{self.band.lambda_c * 1e3:g} mm); as measured sigma = "
+                f"{self.sigma_full * 1e6:.4g} um, m = {self.m_full:.4g} "
+                f"({self.slope_ratio:.2f}x); {H}"
+                f"{self.slope_extrapolated:.0%} of the band's slope extrapolated")
+
+
+def _attach_tails(psd: ProfilePSD, band: StylusBand) -> tuple[ProfilePSD, float | None]:
+    """Give `psd` power-law tails where the band reaches past the data; return it and H.
+
+    H is fitted over the last decade of data below the band's short cutoff
+    2 pi / lambda_s (or the data's end, if sooner): that is the decade that
+    sets the slope, and it keeps an instrument noise floor or a spectrum cut
+    off above lambda_s out of the fit.
+    """
+    q_top = min(psd.q_max, 2 * np.pi / band.lambda_s)
+    q_bot = max(psd.q_min, q_top / 10.0)
+    H = None
+    p = None
+    if ((psd.q >= q_bot) & (psd.q <= q_top)).sum() >= 4:
+        p, Cref, qref = psd.fit_power_law(q_bot, q_top)
+        H = (-p - 1.0) / 2.0
+    tail_hi = tail_lo = None
+    if band.q_hi > psd.q_max and p is not None:
+        Cend = float(psd.evaluate(np.array([psd.q_max]))[0])
+        tail_hi = (Cend, psd.q_max, p)
+    if band.q_lo < psd.q_min:
+        # Below the data nothing is known. Hold the spectrum flat (as if the
+        # roll-off sat at the data's longest wavelength): the smallest sigma
+        # consistent with the data, so sigma is a LOWER bound there. Slope
+        # barely depends on this end.
+        tail_lo = (float(psd.C[:3].mean()), psd.q_min, 0.0)
+    out = ProfilePSD(psd.q, psd.C, source=psd.source, tail_lo=tail_lo,
+                     tail_hi=tail_hi, meta=dict(psd.meta))
+    return out, H
+
+
+def stylus_equivalent(psd: ProfilePSD, flags: FlagSet | None = None, *,
+                      band: StylusBand | None = None, side: str = "",
+                      instrument: str | None = None) -> StylusEquivalent:
+    """The (sigma, m) a stylus profilometer would report for this surface, for CMY.
+
+    With no `band`, the ISO 4288 band is chosen from the surface's own Ra,
+    iterating because Ra itself depends on the band (converges in 2-3 steps).
+    Where the band reaches past the data, the PSD is extended with a power
+    law fitted to its last decade and the extrapolated share is flagged.
+    """
+    flags = flags if flags is not None else FlagSet()
+    full = band_moments(psd, None)
+    chosen = band
+    if chosen is None:
+        chosen = iso_band_for_Ra(full["h_rms"] * RA_OVER_RQ * 1e6)
+        for _ in range(5):
+            ext, _ = _attach_tails(psd, chosen)
+            mom = band_moments(ext, chosen)
+            nxt = iso_band_for_Ra(mom["h_rms"] * RA_OVER_RQ * 1e6)
+            if nxt == chosen:
+                break
+            chosen = nxt
+    ext, H = _attach_tails(psd, chosen)
+    mom = band_moments(ext, chosen)
+
+    m_band = mom["slope_rms"] * MEAN_ABS_OVER_RMS
+    m_full = full["slope_rms"] * MEAN_ABS_OVER_RMS
+    xs, xh = mom["slope_extrapolated"], mom["h_extrapolated"]
+    conf = Confidence.MEDIUM if max(xs, xh) < 0.2 else Confidence.LOW
+    rel_unc = 0.15 + 0.5 * xs        # PSD scatter + extrapolation
+    note = (f"PSD route ({psd.source}); band lambda_s = {chosen.lambda_s * 1e6:g} um, "
+            f"lambda_c = {chosen.lambda_c * 1e3:g} mm ({chosen.source})")
+    sigma_q = Quantity(si=mom["h_rms"], unit="m", uncertainty=mom["h_rms"] * (0.10 + 0.5 * xh),
+                       provenance=Provenance.COMPUTED, confidence=conf,
+                       citation="ISO 4288 / ISO 3274 band, ISO 16610-21 Gaussian filter",
+                       note=note, name="sigma")
+    m_q = Quantity(si=m_band, unit="-", uncertainty=m_band * rel_unc,
+                   provenance=Provenance.COMPUTED, confidence=conf,
+                   citation="Persson et al. 2005; Jacobs, Junge & Pastewka 2017 (slope from PSD moments)",
+                   note=note + "; mean |slope| = sqrt(2/pi) * rms (Gaussian slopes)",
+                   name="asperity_slope")
+    res = StylusEquivalent(sigma=sigma_q, m=m_q, band=chosen,
+                           sigma_full=full["h_rms"], m_full=m_full, hurst=H,
+                           slope_extrapolated=xs, height_extrapolated=xh)
+
+    sev = Severity.INFO
+    if max(xs, xh) >= 0.5:
+        sev = Severity.WARNING
+    elif max(xs, xh) >= 0.2:
+        sev = Severity.CAUTION
+    flags.add(
+        Code.SLOPE_FROM_PSD, sev,
+        f"Surface {side} roughness and slope taken from its spectrum through a "
+        f"stylus band: {res.summary()}."
+        + (f" The data reach only {2 * np.pi / psd.q_min * 1e6:.3g} um of wavelength, short of "
+           f"the band's {chosen.lambda_c * 1e3:g} mm cutoff, so {xh:.0%} of sigma^2 is "
+           f"extrapolated and sigma is a lower bound (h_c too high in proportion)."
+           if xh >= 0.2 else "")
+        + (f" The data stop above the band's short cutoff, so {xs:.0%} of the slope^2 comes "
+           f"from a power law fitted to the last decade (H = {H:.2f})."
+           if xs >= 0.2 and H is not None else ""),
+        remedy=("Give sigma from a stylus trace (>= 5 lambda_c long) and keep the slope from "
+                "this spectrum, or stitch AFM and profilometer spectra, so nothing is "
+                "extrapolated."
+                if sev > Severity.INFO else None),
+        side=side, instrument=instrument, slope_ratio=res.slope_ratio,
+        slope_extrapolated=xs, height_extrapolated=xh, hurst=H,
+        lambda_c=chosen.lambda_c, lambda_s=chosen.lambda_s)
+    if res.slope_ratio > 2.0:
+        flags.add(
+            Code.SLOPE_INSTRUMENT, Severity.INFO,
+            f"Surface {side}: the data as measured have a slope {res.slope_ratio:.1f}x the "
+            f"stylus-equivalent one. Using the measured slope directly in CMY would "
+            f"over-predict h_c by about that factor; the stylus-equivalent value is used.",
+            instrument=instrument, slope_ratio=res.slope_ratio)
+    if H is not None and not 0.0 < H < 1.0:
+        flags.add(
+            Code.SLOPE_FROM_PSD, Severity.CAUTION,
+            f"Surface {side}: the fitted spectral slope gives H = {H:.2f}, outside the "
+            f"self-affine range (0, 1). The tail extrapolation may be unreliable (noise "
+            f"floor, tip artefacts or a periodic finish).",
+            remedy="Check the high-q end of the PSD for a noise floor and trim it.",
+            hurst=H)
+    return res
+
+
+# --------------------------------------------------------------------------
+# Files
+# --------------------------------------------------------------------------
+
+_UNITS = {"m": 1.0, "mm": 1e-3, "um": 1e-6, "µm": 1e-6, "nm": 1e-9, "pm": 1e-12}
+
+
+def load_topography(path: str | Path, *, dx_um: float | None = None,
+                    height_unit: str = "um", length_unit: str = "um") -> ProfilePSD:
+    """Read a profile or height map and return its line-scan PSD.
+
+    Supported, by content:
+    - two numeric columns: position, height (a stylus or optical line profile);
+    - one numeric column: heights at a constant pitch `dx_um`;
+    - a numeric matrix (> 2 columns): a height map with pixel size `dx_um`
+      (AFM, optical profiler, Gwyddion "export as text").
+    - `.npy`: 1-D profile or 2-D map, pitch `dx_um`.
+    Lines starting with '#', ';' or a letter are treated as header and skipped.
+    Units: `height_unit` and `length_unit` from m, mm, um, nm, pm.
+    """
+    p = Path(path)
+    hs = _UNITS[height_unit]
+    ls = _UNITS[length_unit]
+    if p.suffix.lower() == ".npy":
+        data = np.load(p)
+        if dx_um is None:
+            raise ValueError("an .npy file needs dx_um (pixel / sample pitch)")
+        dx = dx_um * 1e-6
+        if data.ndim == 1:
+            return psd_from_profiles(data * hs, dx, source=p.name)
+        return psd_from_map(data * hs, dx, source=p.name)
+
+    rows = []
+    for line in p.read_text(errors="replace").splitlines():
+        s = line.strip()
+        if not s or s[0] in "#;" or s[0].isalpha():
+            continue
+        parts = s.replace(",", " ").replace(";", " ").replace("\t", " ").split()
+        try:
+            rows.append([float(v) for v in parts])
+        except ValueError:
+            continue
+    if not rows:
+        raise ValueError(f"no numeric data in {p.name}")
+    width = max(set(len(r) for r in rows), key=[len(r) for r in rows].count)
+    arr = np.array([r for r in rows if len(r) == width], float)
+    if width == 1:
+        if dx_um is None:
+            raise ValueError("a single-column profile needs dx_um (sample pitch)")
+        return psd_from_profiles(arr[:, 0] * hs, dx_um * 1e-6, source=p.name)
+    if width == 2:
+        x = arr[:, 0] * ls
+        dxs = np.diff(x)
+        if not np.all(dxs > 0) or np.std(dxs) > 0.01 * np.mean(dxs):
+            raise ValueError(f"{p.name}: positions must increase at a constant pitch")
+        return psd_from_profiles(arr[:, 1] * hs, float(np.mean(dxs)), source=p.name)
+    if dx_um is None:
+        raise ValueError(f"{p.name} looks like a height map; give dx_um (pixel size)")
+    return psd_from_map(arr * hs, dx_um * 1e-6, source=p.name)

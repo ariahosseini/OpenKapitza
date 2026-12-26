@@ -4579,3 +4579,61 @@ do not grow enough over this range to show. The 2× excess over Cheng 2021 is
 therefore not a temperature artefact, and service temperatures up to 400 K
 need no temperature correction in the MD term beyond the quantum bracket
 below θ_D (KB §31), which narrows as T rises.
+
+## 52. Surface-spectrum slope model: the stylus-equivalent (σ, m) (P0-12, 26 Dec 2026)
+
+**Problem.** CMY's constants were fitted to (σ, m) read off stylus traces.
+For a self-affine surface the profile PSD falls as q^-(1+2H), so σ is set by
+the longest wavelengths an instrument keeps and the rms slope by the shortest
+(Persson et al. 2010, KB §24; Jacobs, Junge & Pastewka 2017, Eq. 8). The slope
+"of a surface" therefore has no value without a bandwidth. An AFM slope fed to
+CMY over-predicts h_c by the ratio of slopes, which is easily 3–100×.
+
+**Model** (`contact/psd.py`):
+1. Form the profile (line-scan) PSD from a line profile, from a height map (rows,
+   plus columns when square), or from a table (`psd_from_table`, which also takes
+   the Jacobs 2017 convention: 2π times ours), or use a parametric self-affine
+   spectrum (`self_affine_psd`).
+2. Choose the stylus band from ISO 4288 Table 1 (λ_c from Ra) and ISO 3274
+   Table 1 (λ_s = 2.5 µm up to λ_c = 0.8 mm, then 8 and 25 µm). Ra is computed in
+   the band itself, iterated to a fixed point.
+3. Weight the PSD by the ISO 16610-21 Gaussian filters (amplitude 50 % at λ_c and
+   at λ_s, power weight squared) and integrate: σ² = 2∫w C dq and
+   slope_rms² = 2∫w q² C dq. Then m = √(2/π)·slope_rms, the mean absolute slope
+   for Gaussian slopes.
+4. Where the band reaches past the data: above q_max, a power law fitted to the
+   last decade below 2π/λ_s (this also gives H); below q_min, a flat spectrum.
+   The flat low end makes σ a **lower bound**, so h_c is too high in proportion.
+   The share of each moment that comes from outside the data is reported.
+   SLOPE_FROM_PSD is INFO below 20 %, CAUTION from 20 %, WARNING from 50 %.
+
+**Use.** Call `build_joint(topography_a=<file or ProfilePSD>, ...)`. In the
+agent, it is the `topography_a/_b` question, asked when that side's slope is left
+blank. Explicit numbers win. **The recommended split for AFM data is σ from a
+stylus trace (typed in) and m from the AFM spectrum**, because an AFM scan
+(10–100 µm) cannot see the waviness that sets σ in a 0.08–0.8 mm band. Files
+read: two columns (x, z), one column (z, with `topography_dx_um`), a matrix
+(height map, e.g. a Gwyddion text export), or `.npy`.
+
+**Checks** (`tests/test_psd.py`, synthetic random-phase surfaces with H = 0.8,
+0.5 µm rms):
+
+| Data | m vs band truth | σ vs band truth |
+|---|---|---|
+| stylus-like trace, 4 mm at 0.5 µm | within 5 % (0.1 % in the dev run) | within 8 % |
+| AFM-like scan, 40 µm at 20 nm | within 15 % (raw AFM slope 2.5× high) | low (flagged lower bound) |
+| coarse trace, 4 µm pitch (above λ_s) | within 20 %, H recovered ±0.1 | — |
+
+A polished-Si case (σ = 50 nm over the full spectrum, H = 0.85, AFM 10 µm at
+20 nm) gives a stylus-equivalent m = 0.035 against a band truth of 0.036, while
+the raw AFM slope is **8× higher**. This is the error the model removes.
+
+**Not modelled:** the tip's own mechanical filtering (a 2 µm tip follows
+wavelengths down to about 2π√(R h_rms), below 2.5 µm for sub-micron roughness;
+Jacobs 2017 Eq. 16), AFM tip-convolution artefacts, non-Gaussian slope
+distributions, and anisotropic finishes (turned or lapped lay). For a lay,
+measure across it, as stylus practice does.
+
+**Not validated against a measured pair.** No dataset with both a stylus Δa and
+a broadband PSD of the same surface has been tested yet. contact.engineering
+hosts multi-instrument datasets that could close this.

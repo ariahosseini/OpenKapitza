@@ -110,7 +110,7 @@ def run_continuum(
     n_samples: int = 2000,
 ) -> JointResult:
     """Run the full Phase-0 continuum calculation."""
-    flags = flags or FlagSet()
+    flags = flags if flags is not None else FlagSet()
     a, b = inputs.material_a, inputs.material_b
     if inputs.fill is not None:
         return _run_stack(inputs, flags, with_uncertainty, n_samples)

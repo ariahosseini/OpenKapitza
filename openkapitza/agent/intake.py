@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -109,9 +111,17 @@ class Intake:
                 kw[k] = a[k]
         jt = a.get("joint_type", "bare")
         if jt == "bare":
-            kw.update(sigma_a_um=a["sigma_a_um"], sigma_b_um=a["sigma_b_um"],
+            kw.update(sigma_a_um=a.get("sigma_a_um"), sigma_b_um=a.get("sigma_b_um"),
                       slope_a=a.get("slope_a"), slope_b=a.get("slope_b"),
                       clamping=a.get("clamping"))
+            if a.get("slope_instrument") not in (None, "unknown"):
+                kw["slope_instrument"] = a["slope_instrument"]
+            for k in ("topography_a", "topography_b"):
+                if a.get(k):
+                    kw[k] = str(Path(a[k]).expanduser())
+            if a.get("topography_a") or a.get("topography_b"):
+                kw["topography_dx_um"] = a.get("topography_dx_um")
+                kw["topography_height_unit"] = a.get("topography_height_unit", "um")
             if a.get("medium", "air") != "vacuum":
                 kw.update(gas=a.get("medium", "air"),
                           gas_pressure_kPa=a.get("gas_pressure_kPa", 101.325))

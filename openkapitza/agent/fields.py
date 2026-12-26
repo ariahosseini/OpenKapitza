@@ -193,12 +193,37 @@ FIELDS: list[Field] = [
           "larger slopes and over-predict conductance. If missing it is estimated from "
           "roughness (Antonetti's correlation) and flagged: a weak correlation, off by "
           "2x for some finishes.",
-          unit=None, lo=0.0, hi=2.0, applies=bare, required=no,
+          unit=None, lo=0.0, hi=2.0,
+          applies=bare, required=no,
           default_reason="estimated from roughness and flagged"),
     Field("slope_b", "Mean absolute asperity slope of surface B? Leave blank if not "
           "measured.", "As for surface A.",
-          unit=None, lo=0.0, hi=2.0, applies=bare, required=no,
+          unit=None, lo=0.0, hi=2.0,
+          applies=bare, required=no,
           default_reason="estimated from roughness and flagged"),
+    Field("topography_a", "No slope for surface A: do you have a measured profile or "
+          "height map of it as a file (profilometer, optical profiler or AFM export: "
+          "text/CSV columns or .npy)? Give its path, or leave blank to estimate the slope.",
+          "From the file's spectrum the roughness and slope a stylus profilometer would "
+          "report are computed, the pair the contact model was calibrated on. This fixes "
+          "the main error of AFM and optical slopes, which read several times too high.",
+          kind="text", applies=lambda a: bare(a) and a.get("slope_a") is None, required=no,
+          default_reason="slope estimated from roughness and flagged"),
+    Field("topography_b", "No slope for surface B: a profile or height map file of it? "
+          "Leave blank to estimate.", "As for surface A.",
+          kind="text", applies=lambda a: bare(a) and a.get("slope_b") is None, required=no,
+          default_reason="slope estimated from roughness and flagged"),
+    Field("topography_dx_um", "Sample spacing (pixel size) of the profile or map file?",
+          "Needed for a single column of heights or a height map; a two-column file "
+          "(position, height) carries its own spacing.",
+          unit="um", units=_LEN, lo=0.0, hi=1e4,
+          applies=lambda a: bare(a) and bool(a.get("topography_a") or a.get("topography_b")),
+          required=no, default_reason="taken from the file's position column"),
+    Field("topography_height_unit", "Unit of the heights in the file?",
+          "Profilometers usually export um, AFMs nm or m.",
+          kind="choice", choices=("um", "nm", "m", "mm"),
+          applies=lambda a: bare(a) and bool(a.get("topography_a") or a.get("topography_b")),
+          required=no, default="um", default_reason="the common profilometer unit"),
     Field("slope_instrument", "How were the slopes measured: stylus profilometer, "
           "optical profiler, or AFM?",
           "CMY was calibrated on stylus slopes. Finer instruments report larger slopes "

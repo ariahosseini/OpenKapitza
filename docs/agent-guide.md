@@ -155,6 +155,9 @@ Every field, with its unit (other units are accepted and converted: `0.0008 mm`,
 | `pressure_MPa` | MPa | always (required for bare) | 0.2 for fills (unused by the stack) |
 | `sigma_a_um`, `sigma_b_um` | µm, RMS (Rq ≈ 1.25 Ra) | bare | — |
 | `slope_a`, `slope_b` | – (profilometer Δa) | bare, optional | estimated from roughness (flagged) |
+| `topography_a`, `topography_b` | path to a profile or height-map file (2 columns x, z; 1 column z; matrix; `.npy`) | bare, when that side's slope is blank | none: slope estimated from roughness. With a file, the slope is the stylus-equivalent one from its spectrum (KB 52) |
+| `topography_dx_um` | µm, sample spacing / pixel size | with a 1-column or map file | read from a 2-column file |
+| `topography_height_unit` | um / nm / m / mm | with a file | um |
 | `slope_instrument` | stylus / optical / afm / unknown | when a slope is given | unknown (no flag); optical or AFM is flagged as likely over-predicting h_c (KB 24) |
 | `medium` | vacuum / air / N2 / He / Ar / H2 | bare | air |
 | `gas_pressure_kPa` | kPa | bare, in gas | 101.325 |
