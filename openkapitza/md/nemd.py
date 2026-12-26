@@ -420,6 +420,10 @@ class NEMDSpec:
     # bonded terms, special-bond exclusions and the rigid-water constraint.
     atom_style: str = "atomic"
     molecular_block: str | None = None
+    # A film at the interface (an oxide skin, KB 57): the bulk fits stop this
+    # far (A) from the contact plane on each side, so the measured R covers
+    # the whole film and both of its boundaries. 0 = the default fit windows.
+    interface_film_ang: float = 0.0
     # Intermixed interface (open issue S-9, KB 30): the n (100) atomic layers
     # nearest the plane, n/2 on each side, get a linear Ge fraction from
     # (0.5/n) to (1 - 0.5/n) by swapping atom types in place (`set type/ratio`,

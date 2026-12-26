@@ -1007,3 +1007,9 @@
   topics: [alkane force field, TraPPE-UA]
   used_for: openkapitza/structure/contamination.py (S-7)
   kb: [56]
+- key: streitz1994alo
+  cite: 'F. H. Streitz & J. W. Mintmire, "Electrostatic potentials for metal-oxide surfaces and interfaces", Phys. Rev. B 50, 11996 (1994), doi:10.1103/PhysRevB.50.11996'
+  status: partial
+  topics: [Al, alumina, variable charge, potential]
+  used_for: openkapitza/structure/oxide.py (S-8)
+  kb: [57]

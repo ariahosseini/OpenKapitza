@@ -215,7 +215,7 @@ def _spec_record(spec: NEMDSpec) -> dict:
             "load_steps", "couple_xy", "pair_block", "checkpoint_frames", "flux_mode", "imposed_flux",
             "presplit_K", "interface_tally", "intermix_layers", "intermix_seed",
             "interface_steps", "gas_type", "anneal_K", "anneal_ps", "anneal_cool_ps",
-            "atom_style", "molecular_block")},
+            "atom_style", "molecular_block", "interface_film_ang")},
         "types_a": list(spec.types_a), "types_b": list(spec.types_b),
         "ttm": (None if spec.ttm is None else
                 {k: (list(v) if isinstance(v, tuple) else v)

@@ -5001,3 +5001,61 @@ decane 6 Å. Expected cost on the M3 Pro: about 2× a dry case for water
 **What is not covered.** Dissociative adsorption and surface hydroxyls
 (needs ReaxFF or an MLIP, as S-8), capillary necks between asperities
 (a continuum effect for the gap model), and polar organics (flux residue).
+
+## 57. Native oxide on aluminium at the contact (S-8 / D-5, 26 Dec 2026)
+
+Aluminium in air grows 2–4 nm of amorphous oxide within minutes, so a
+pressed Al joint touches oxide to oxide at every spot.
+`structure/oxide.py` builds that column, `scripts/prepare_oxide.py` writes
+the sweep.
+
+**Potential.** Streitz–Mintmire (Phys. Rev. B 50, 11996, 1994): EAM plus
+variable-charge Coulomb, the charges set by charge equilibration
+(`fix qeq/slater`, QEQ package; Wolf sum, α = 0.31 Å⁻¹, 10 Å, since z is
+non-periodic). It is the one classical potential shipped with LAMMPS that
+was fitted to Al and alumina together, so metal, oxide and the boundary
+come from one fit. Files `AlO.eam.alloy` and `AlO.streitz` come with
+LAMMPS. ReaxFF (no Al–O set ships with LAMMPS) and COMB3 were the
+alternatives; MLIPs are v2.
+
+**Cell.** `[Al A][oxide A] | contact | [oxide B][Al B]`, Al fcc (100) at
+4.05 Å, six atom types (metal, oxide Al and oxide O per side). The oxide
+starts as random stoichiometric Al₂O₃ at 3.05 g/cm³. In the deck the
+overlaps are pushed apart with a soft repulsion, the charges are solved,
+and the oxide is melted (3000 K, 10 ps) and quenched (default 5×10¹³ K/s)
+with the metal held still. `contact="pressed"` melts the two skins apart
+behind a soft wall at the plane, then closes the gap to 2.2 Å (skin B
+moves the full distance, side B's metal is stretched linearly to zero at
+the cold reservoir, so the reservoir and wall stay put), and the piston
+load presses two solid oxides together.
+`contact="fused"` melts one oxide of twice the thickness: a sintered or
+cold-welded spot, the upper bound. The bulk fits stop at the metal
+(`NEMDSpec.interface_film_ang`, used by `md/measure.py`), so the measured R
+covers both skins, the contact and both metal/oxide boundaries.
+
+**Smoke test** (container, serial, 3.9 k atoms, 1.2 nm skins, 1000–2000
+steps per stage). All stages ran without error. After the quench the oxide
+charges were +2.25 / −2.02 e (Al / O), the metal ±0.09 e. The oxide had
+mixed about 4 Å into the first metal layers, and the skins had shrunk
+6–10 Å apart, which is why the closing step was added (checked on the
+quenched cell: 7.3 Å closed, 3.0 Å after minimising). The 4.5 nm smoke cell
+is too short to fit once the oxide is excluded (6 bins; the measurement
+refuses it, as it should). Cost:
+0.1 s per step, about 26 µs per atom-step, roughly 20× a Tersoff cell.
+82 % of that is the pair term; charge solves every 50 steps add little.
+
+**Cost of the sweep** (three cases, 10–11 k atoms with 8 nm of metal to fit
+per side, about 1.6 M steps each at 0.5 fs): about 4 days serial per case, so about a day per case on the M3
+Pro (5 ranks), or a few hours on one 64-core cloud machine. That is why
+the sweep is written but not run.
+
+**Limits.**
+- Phonons only. In aluminium the electrons carry the heat, and at the
+  metal/oxide boundary electron–phonon coupling adds a series term (S-3,
+  `md/electron_phonon.py`) that this run does not see. The MD R is the
+  phonon path, a lower bound on the joint's R.
+- The 1994 SM fit is to bulk phases. The quench is fast (open issue P2 on
+  quench rate applies here too).
+- Measured target: Hopkins et al. 2010 put a native-oxide Al/Si boundary
+  near 1.7–1.9 × 10⁻⁹ m²K/W. That is Al/oxide/Si, not this Al/Al cell, so
+  it is an order-of-magnitude check only.
