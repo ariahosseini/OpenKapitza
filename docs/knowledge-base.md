@@ -4603,7 +4603,11 @@ CMY over-predicts h_c by the ratio of slopes, which is easily 3–100×.
    for Gaussian slopes.
 4. Where the band reaches past the data: above q_max, a power law fitted to the
    last decade below 2π/λ_s (this also gives H); below q_min, a flat spectrum.
-   The flat low end makes σ a **lower bound**, so h_c is too high in proportion.
+   The flat low end makes σ (and m) a **lower bound**, so h_c is too high in
+   proportion. A second pass continues the first decade's power law instead
+   (no roll-off, exponent clamped to the self-affine range) and is reported as
+   the upper bound (`m_upper`, `sigma_upper`). Data that never reach λ_s
+   (≥ 95 % of the slope extrapolated) are CRITICAL: no number is usable.
    The share of each moment that comes from outside the data is reported.
    SLOPE_FROM_PSD is INFO below 20 %, CAUTION from 20 %, WARNING from 50 %.
 
@@ -4634,6 +4638,32 @@ Jacobs 2017 Eq. 16), AFM tip-convolution artefacts, non-Gaussian slope
 distributions, and anisotropic finishes (turned or lapped lay). For a lay,
 measure across it, as stylus practice does.
 
-**Not validated against a measured pair.** No dataset with both a stylus Δa and
-a broadband PSD of the same surface has been tested yet. contact.engineering
-hosts multi-instrument datasets that could close this.
+**Real-data check (26 Dec): polished UNCD on Si** (Gujrati et al., Surf. Topogr.
+Metrol. Prop. 9, 014003 (2021); data doi:10.57703/ce-wcqj3, CC BY 4.0; copied to
+`~/ok_jobs/topography/puncd_wcqj3` on the Mac, not in the repo). The surface was
+measured with a KLA Alpha-Step IQ stylus (5 µm tip; 0.5–5 mm traces at 0.1 µm),
+a Dimension V AFM (100 nm–5 µm maps, 512²) and a TEM. **Reference:** the eight
+stylus traces through the ISO band (Ra ≈ 0.7 nm → λ_c = 0.08 mm, λ_s = 2.5 µm)
+give m = 0.00064–0.00103, 0.00066 pooled from the 5 mm traces, with
+σ = 0.86 nm. **Prediction from the AFM maps alone:**
+
+| AFM scan | stylus-equivalent m (lower – upper) | ÷ stylus | raw AFM m ÷ stylus |
+|---|---|---|---|
+| 5 µm, tip 19 | 0.00076 – 0.00096 | 1.15–1.45 | 39× |
+| 5 µm, tip 20 | 0.00076 – 0.00091 | 1.16–1.38 | 43× |
+| 5 µm, tip 18 | 0.00191 – 0.00288 | 2.9–4.4 | 54× |
+| ≤ 1 µm (8 maps) | not usable | — | flagged CRITICAL |
+
+The model turns a 40–55× slope error into 1.15–1.45× on two of three 5 µm maps
+and about 3× on the third, which reads higher everywhere (another spot, or
+tip wear). Scans shorter than the 2.5 µm cutoff cannot see the band, and the
+code now says so (CRITICAL) instead of returning a number. The upper bound
+(power-law continuation below the data, no roll-off) brackets nothing better
+than the flat lower bound here. The lower bound is the default and stays so.
+**Caveat on the reference:** the stylus PSD in the band is flat to rising
+(fitted H < 0), so at 0.9 nm rms the Alpha-Step is near its noise floor, and
+Gujrati et al. note a stylus artefact on this sample. The true band slope may
+be below 0.00066, which would make the AFM predictions read slightly higher
+still. A rougher surface (UNCD `8sc7t`, NCD, MCD, or the Surface-Topography
+Challenge CrN set; Pradhan et al., Tribol. Lett. 73, 110 (2025)) would test
+the model away from the stylus noise floor.

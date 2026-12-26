@@ -319,6 +319,8 @@ class StylusEquivalent:
     hurst: float | None
     slope_extrapolated: float       # share of the band's slope^2 from outside the data
     height_extrapolated: float
+    m_upper: float | None = None    # with a roll-off-free (power-law) low end: upper bound
+    sigma_upper: float | None = None
 
     @property
     def slope_ratio(self) -> float:
@@ -335,7 +337,8 @@ class StylusEquivalent:
                 f"{self.slope_extrapolated:.0%} of the band's slope extrapolated")
 
 
-def _attach_tails(psd: ProfilePSD, band: StylusBand) -> tuple[ProfilePSD, float | None]:
+def _attach_tails(psd: ProfilePSD, band: StylusBand, low: str = "flat"
+                  ) -> tuple[ProfilePSD, float | None]:
     """Give `psd` power-law tails where the band reaches past the data; return it and H.
 
     H is fitted over the last decade of data below the band's short cutoff
@@ -355,11 +358,22 @@ def _attach_tails(psd: ProfilePSD, band: StylusBand) -> tuple[ProfilePSD, float 
         Cend = float(psd.evaluate(np.array([psd.q_max]))[0])
         tail_hi = (Cend, psd.q_max, p)
     if band.q_lo < psd.q_min:
-        # Below the data nothing is known. Hold the spectrum flat (as if the
-        # roll-off sat at the data's longest wavelength): the smallest sigma
-        # consistent with the data, so sigma is a LOWER bound there. Slope
-        # barely depends on this end.
-        tail_lo = (float(psd.C[:3].mean()), psd.q_min, 0.0)
+        # Below the data nothing is known. "flat" holds the spectrum flat (as if
+        # the roll-off sat at the data's longest wavelength): the smallest
+        # moments consistent with the data, a LOWER bound. "power" continues the
+        # first decade's power law, clamped to the self-affine range
+        # (exponent -1 to -3): no roll-off at all, an UPPER bound. Slope barely
+        # depends on this end unless the data start near or above lambda_s.
+        C_start = float(psd.C[:3].mean())
+        expo = 0.0
+        if low == "power":
+            q_hi_fit = min(psd.q_max, psd.q_min * 10.0)
+            try:
+                pl, _, _ = psd.fit_power_law(psd.q_min, q_hi_fit)
+            except ValueError:
+                pl = -1.0
+            expo = float(np.clip(pl, -3.0, -1.0))
+        tail_lo = (C_start, psd.q_min, expo)
     out = ProfilePSD(psd.q, psd.C, source=psd.source, tail_lo=tail_lo,
                      tail_hi=tail_hi, meta=dict(psd.meta))
     return out, H
@@ -389,6 +403,7 @@ def stylus_equivalent(psd: ProfilePSD, flags: FlagSet | None = None, *,
             chosen = nxt
     ext, H = _attach_tails(psd, chosen)
     mom = band_moments(ext, chosen)
+    up = band_moments(_attach_tails(psd, chosen, low="power")[0], chosen)
 
     m_band = mom["slope_rms"] * MEAN_ABS_OVER_RMS
     m_full = full["slope_rms"] * MEAN_ABS_OVER_RMS
@@ -408,21 +423,32 @@ def stylus_equivalent(psd: ProfilePSD, flags: FlagSet | None = None, *,
                    name="asperity_slope")
     res = StylusEquivalent(sigma=sigma_q, m=m_q, band=chosen,
                            sigma_full=full["h_rms"], m_full=m_full, hurst=H,
-                           slope_extrapolated=xs, height_extrapolated=xh)
+                           slope_extrapolated=xs, height_extrapolated=xh,
+                           m_upper=up["slope_rms"] * MEAN_ABS_OVER_RMS,
+                           sigma_upper=up["h_rms"])
 
     sev = Severity.INFO
-    if max(xs, xh) >= 0.5:
+    if xs >= 0.95:
+        sev = Severity.CRITICAL
+    elif max(xs, xh) >= 0.5:
         sev = Severity.WARNING
     elif max(xs, xh) >= 0.2:
         sev = Severity.CAUTION
     flags.add(
         Code.SLOPE_FROM_PSD, sev,
-        f"Surface {side} roughness and slope taken from its spectrum through a "
+        (f"Surface {side}: the data ({2 * np.pi / psd.q_min * 1e6:.3g} um long) do not "
+         f"reach the stylus band's {chosen.lambda_s * 1e6:g} um short cutoff, so the slope "
+         f"is almost entirely extrapolated and is not usable. " if xs >= 0.95 else "")
+        + f"Surface {side} roughness and slope taken from its spectrum through a "
         f"stylus band: {res.summary()}."
         + (f" The data reach only {2 * np.pi / psd.q_min * 1e6:.3g} um of wavelength, short of "
            f"the band's {chosen.lambda_c * 1e3:g} mm cutoff, so {xh:.0%} of sigma^2 is "
            f"extrapolated and sigma is a lower bound (h_c too high in proportion)."
            if xh >= 0.2 else "")
+        + (f" Without a roll-off below the data (power-law continuation) the band would "
+           f"give sigma = {res.sigma_upper * 1e6:.3g} um and m = {res.m_upper:.3g}: the "
+           f"true values lie between."
+           if max(xs, xh) >= 0.2 and res.m_upper else "")
         + (f" The data stop above the band's short cutoff, so {xs:.0%} of the slope^2 comes "
            f"from a power law fitted to the last decade (H = {H:.2f})."
            if xs >= 0.2 and H is not None else ""),

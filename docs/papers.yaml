@@ -910,3 +910,32 @@
     2-10 um, sharp AFM tips 3-5 nm. Read in parts via the arXiv text.
   kb: ["52"]
 
+- key: gujrati2021diamond
+  cite: 'A. Gujrati, A. Sanner, S. R. Khanal, N. Moldovan, H. Zeng, L. Pastewka & T. D. B. Jacobs, "Comprehensive topography characterization of polycrystalline diamond coatings", Surf. Topogr.: Metrol. Prop. 9, 014003 (2021); arXiv:2103.10080; data doi:10.57703/ce-wcqj3 (polished UNCD)'
+  status: partial
+  url: https://arxiv.org/abs/2103.10080
+  topics: [roughness power spectrum, stylus, AFM, TEM, multi-scale, slope, validation data]
+  used_for: real-data check of contact/psd.py (KB 52)
+  findings: >
+    Four diamond films on Si measured by stylus (5.1 um tip), AFM (17-47 nm
+    tips) and TEM over ~8 decades; raw data free on contact.engineering
+    (wcqj3, 8sc7t, cjy6s, mz7z5). rms slope set by the smallest resolved
+    scale. Used here: the polished-UNCD set; our stylus-equivalent slope from
+    5 um AFM maps is 1.15-1.45x the stylus band value on two of three maps.
+    Pitfall: at ~1 nm rms the stylus sits near its noise floor (flat band PSD).
+  kb: ["52"]
+
+- key: pradhan2025challenge
+  cite: 'A. Pradhan, M. H. Müser, L. Pastewka, T. D. B. Jacobs et al., "The Surface-Topography Challenge: a multi-laboratory benchmark study to advance the characterization of topography", Tribol. Lett. 73, 110 (2025); data Zenodo 15341939'
+  status: partial
+  url: https://pmc.ncbi.nlm.nih.gov/articles/PMC12296861/
+  topics: [roughness power spectrum, stylus, AFM, optical, interlaboratory, validation data]
+  needed_for: a rougher stylus + AFM check of contact/psd.py (36.6 GB; per-wafer zips)
+  findings: >
+    Two CrN-on-Si surfaces measured 2,088 times by 64 groups; rms height
+    spans six decades before correcting for scan length and resolution;
+    optical methods disagree with contact methods on the smooth surface.
+    A companion paper (Rodriguez et al., arXiv:2408.05447) tabulates rms
+    slope 0.186 (AFM) vs 0.033-0.074 (stylus) on the smooth CrN.
+  kb: ["52"]
+

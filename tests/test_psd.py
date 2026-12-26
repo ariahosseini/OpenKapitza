@@ -124,6 +124,20 @@ class StylusEquivalent(unittest.TestCase):
         self.assertGreaterEqual(f.worst, Severity.CAUTION)
 
 
+class Bounds(unittest.TestCase):
+    def test_upper_bound_brackets_and_short_scan_is_critical(self):
+        p = psd_from_profiles(synth_profiles(TRUE, 2000, 20e-9, 16), 20e-9)    # 40 um scan
+        r = stylus_equivalent(p, FlagSet(), band=STYLUS)
+        m_true = TRUE_BAND["slope_rms"] * MEAN_ABS_OVER_RMS
+        self.assertGreaterEqual(r.m_upper, r.m.si)
+        self.assertLessEqual(r.m.si, m_true * 1.15)
+        short = psd_from_profiles(synth_profiles(TRUE, 1000, 1e-9, 16), 1e-9)  # 1 um scan
+        f = FlagSet()
+        stylus_equivalent(short, f, band=STYLUS)
+        self.assertEqual(f.worst, Severity.CRITICAL)
+        self.assertTrue(any("not usable" in x.message for x in f.flags))
+
+
 class Files(unittest.TestCase):
     def setUp(self):
         self.d = Path(tempfile.mkdtemp())
