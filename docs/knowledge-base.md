@@ -4705,6 +4705,51 @@ bound (no roll-off) is 3–5× high on these films and is a loose ceiling only.
 Practical rule: quote `m` from maps ≥ 25 µm as within ~5 %; from 5–10 µm maps,
 as 1.0–1.5× high.
 
+**Wider check, 26 Dec: eight more contact.engineering datasets** (all CC BY or
+CC0; copied to `~/ok_jobs/topography/ce-*`). Five had a usable stylus reference
+plus maps. Ratios are the model slope ÷ the median stylus-band slope.
+
+| Dataset | Surface, σ in band | Maps | Model ÷ stylus | Raw ÷ stylus |
+|---|---|---|---|---|
+| ce-whc88 | e-beam sinusoids on Si, 3.8 nm | AFM 20 µm ×3 | **1.15–1.16** | 18–22× |
+| ce-juks5 (A54) | smooth CrN, 7 nm (stylus spread 2.5×) | optical 96/288 µm | **1.10–1.12** | 5–12× |
+| | | AFM 5 µm / 20 µm | 1.41 / 2.94 | 16–30× |
+| ce-n79yw (C53) | smooth CrN, 17 nm | confocal 283 µm ×2 | **1.57–1.64** | 15× |
+| | | AFM 10 µm ×10 (two instruments) | **0.11–3.6** (8 of 10 at 0.1–0.45) | 3.5–200× |
+| ce-zduxj (T23) | rough CrN, 1.1 µm | AFM 10/25/50 µm | 0.24 / 0.61 / 0.84 (upper 0.59 / 1.02 / 1.18) | 0.8–0.9× |
+| ce-y2cwn, ce-c8qsu | binder-jet Inconel 625, 15–16 µm | WLI 10× (472 µm) ×6 | **1.38–2.44** | 70–90× |
+| | | WLI 50× (95 µm) ×6 | 2.1–4.3 | 260–410× |
+
+Not usable: ce-bkdm3 (its "profilometry" reference is a Keyence confocal map),
+ce-rptba (SEM cross-sections only), and AFM-only or optical-only sets (ce-nc8r6,
+brkvb, nx6qs, yx68s, 2t94p, 66ke3, v36zj, gk6rh, 9mvps, c3dby).
+
+**What the wider set says, stated plainly:**
+1. **The correction is always in the right direction and large.** The raw slope
+   misses by 4–400×; the model brings every map except one AFM set to within
+   0.25–4.3×, most within 1.1–1.8×.
+2. **Clean, well-sampled maps of ≥ 20 µm work: 1.10–1.64×** (sinusoids, optical
+   on CrN, 10× WLI on Inconel, the diamond films).
+3. **AFM data quality dominates when it is poor.** On C53, eight of ten 10 µm
+   AFM maps under-predict (0.1–0.45×) while the confocal maps of the same
+   sample give 1.6×. The likely cause is processing (line-by-line flattening
+   or plane fits remove the long-wavelength power the band needs) or drift.
+   On A54 a single 20 µm map reads 2.9×. The model cannot detect this from one
+   map. **Two or more maps, preferably from two instruments, should be required
+   before a slope is trusted**, and their spread reported.
+4. **Rough surfaces with a long roll-off (T23, σ 1.1 µm) are under-predicted by
+   AFM maps:** the flat lower bound is 0.24–0.84× and the upper bound 0.6–1.2×,
+   so the truth sits near the upper bound at 25–50 µm. For σ above ~0.5 µm the
+   band (λ_c = 0.8 mm) is far longer than any AFM scan, and an optical or stylus
+   measurement is needed anyway.
+5. **High-magnification WLI on very rough metal (Inconel, σ 15 µm) over-predicts
+   2–4×**, probably from optical spikes and dropouts at steep porous walls. The
+   10× maps are 1.4–2.4×.
+
+The honest summary is that the model removes the instrument-bandwidth error,
+which is the large and systematic part. It does not remove instrument and
+processing artefacts, which leave a factor of about 1.5–3 on typical data.
+
 Still untested: an engineering metal finish (ground, lapped, bead-
 blasted) with σ in the 0.1–1 µm CMY range, where the band is 0.8 mm wide. The
 Surface-Topography Challenge CrN set (Pradhan et al., Tribol. Lett. 73, 110
