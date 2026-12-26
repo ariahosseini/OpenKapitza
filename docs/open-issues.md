@@ -44,12 +44,14 @@ Rough times are working time here; compute time is separate. Updated as items cl
 
 | # | Item | Prep | Compute (rough) |
 |---|---|---|---|
-| S-A | Si/Cu ≥ 2 ns production (P1-6; 25 Dec run not at steady state) | ~30 min | about a day on the Mac, or a few hours on one cloud machine |
-| S-B | Si/Ge length axis past 64 nm (P1-4; still rising 483 → 518 → 593) | ~30 min | a few hours on one cloud machine |
-| S-C | Converged Si/SiO₂: 10¹² K/s glass, 8 nm, two bonding states (P2-2/3/5/6) | ~1 h | 1–2 days on a 192-vCPU cloud machine, longer on a laptop |
-| S-D | Cluster throughput, equilibration criterion, bulk k (P1-11, P1-12, P5-1) | ~30 min | low priority |
+| S-A | Si/Cu ≥ 2 ns production (P1-6; 25 Dec run not at steady state) | **prepared 26 Dec** (`scripts/prepare_cloud2.py`: steady 1 ns, production 2.5 ns, 96 ranks) | ~29 h on the cloud machine (MEAM at the 25 Dec measured speed); sets the batch length |
+| S-B | Si/Ge length axis past 64 nm (P1-4; still rising 483 → 518 → 593) | **prepared 26 Dec**: 128 nm per side (steady 1.6 ns) and a 64 nm repeat with 2× relaxation, seed 2 | ~14 h + ~3 h |
+| S-C | Converged Si/SiO₂: 10¹² K/s glass, 8 nm, two bonding states (P2-2/3/5/6) | **prepared 26 Dec**: `sc/build_sio2.sh` builds 10¹² K/s strong and weak and 10¹³ K/s strong on the machine, then registers them | ~1.5 h build + ~0.5 h each (the glass is only ~5k atoms) |
+| S-D | Cluster throughput, equilibration criterion, bulk k (P1-11, P1-12, P5-1) | **prepared 26 Dec**: rank-scaling script (24–192), r00 with 2 ns in 40 frames, SW-Si k at 500 K over 22–174 nm | ~0.3 h + ~1 h + ~4 h |
 | S-F | Native-oxide sweep (S-8, KB §57): two 2 nm skins at 1 GPa, two 3 nm skins at 1 GPa, fused 4 nm (`scripts/prepare_oxide.py`) | written | about a day per case on the Mac; a few hours each on one cloud machine |
 | S-E | Contamination sweep (S-7, KB §56): water 3/6/10 Å, water 6 Å at 1 GPa, decane 6 Å (`scripts/prepare_contamination.py`) | written | 15–25 h on the Mac (3–6 h per water case) |
+
+**Second cloud batch (S-A to S-D):** one c7a.48xlarge, about 29 h, about $290 at the 25 Dec measured speeds; `BATCH=2 bash scripts/cloud_setup.sh`, then the folder's RUN.md. Not launched: waiting on Aria.
 
 **v2 (postponed, needs a GPU):** Tier-2 MLIPs (P4-1, P1-5), SiC/GaN.
 

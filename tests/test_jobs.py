@@ -193,6 +193,26 @@ class TestLocalLoop(JobLoopBase):
         self.settle(book)
         self.assertEqual((self.root / "sial_pp" / "run.sh").read_text(), "#!/bin/bash\n# prepared\n")
 
+    def test_a_job_with_more_ranks_takes_more_slots(self):
+        book = JobBook.open(self.root)
+        book.config["launcher"] = "mpirun -np 4"
+        book.entries["sial_pp"].ranks = 8
+        self.assertEqual(book._units(book.entries["sial_pp"]), 2)
+        self.assertEqual(book._units(book.entries["lost"]), 1)
+        book.config["launcher"] = ""
+        self.assertEqual(book._units(book.entries["sial_pp"]), 1)    # no -np: one slot
+
+    def test_ranks_reach_the_launch_command(self):
+        rec = _exe(self.tmp / "mpirun", "#!/bin/bash\necho \"$@\" > launched.txt\n")
+        book = JobBook.open(self.root)
+        book.entries["sial_pp"].ranks = 8
+        book.submit(["sial_pp"], backend="local", lmp=self.lmp, launcher=f"{rec} -np 4",
+                    slots=4)
+        t0 = time.time()
+        while not (self.root / "sial_pp" / "launched.txt").is_file() and time.time() - t0 < 10:
+            time.sleep(0.1)
+        self.assertIn("-np 8", (self.root / "sial_pp" / "launched.txt").read_text())
+
     def test_local_jobs_run_one_after_another(self):
         slow = _exe(self.tmp / "slowish_lmp",
                     "#!/bin/bash\nsleep 0.6\ncp \"$FIX\"/log.lammps \"$FIX\"/temperature_profile.dat "

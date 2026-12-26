@@ -26,6 +26,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
+from openkapitza.md.campaign import write_spec  # noqa: E402
 from openkapitza.md.nemd import NEMDGeometry, NEMDSpec, build_input_deck  # noqa: E402
 from openkapitza.schema import FlagSet  # noqa: E402
 from openkapitza.structure.amorphous import (  # noqa: E402
@@ -37,7 +38,7 @@ from openkapitza.structure.interface import InterfaceSpec, build_interface  # no
 SI_A0_SIO_TERSOFF = 5.4321      # A, measured: measure_potential_elastic.py --set sio
 
 
-def nemd_spec(g: NEMDGeometry, production_ps: float = 500.0) -> NEMDSpec:
+def nemd_spec(g: NEMDGeometry, production_ps: float = 500.0, steady_ps: float = 100.0) -> NEMDSpec:
     """The read-in NEMD run for a Si/a-SiO2 cell built here (0.5 fs: light O)."""
     return NEMDSpec(geometry=g, element_a="Si", element_b="SiO2",
                     lattice_a=SI_A0_SIO_TERSOFF * 1e-10, lattice_b=SI_A0_SIO_TERSOFF * 1e-10,
@@ -45,7 +46,7 @@ def nemd_spec(g: NEMDGeometry, production_ps: float = 500.0) -> NEMDSpec:
                     pair_style="tersoff", pair_file="SiO.tersoff",
                     coeff_args="SiO.tersoff Si Si O", mass_a=28.0855, mass_b=28.0855,
                     timestep_fs=0.5, production_steps=int(production_ps * 2000),
-                    equilibrate_steps=200_000, steady_steps=200_000, relax_steps=100_000,
+                    equilibrate_steps=200_000, steady_steps=int(steady_ps * 2000), relax_steps=100_000,
                     profile_every=200, profile_frames=8,
                     types_a=(1,), types_b=(2, 3))     # crystal Si / glass Si + O
 
@@ -59,7 +60,8 @@ def geometry(bulk_nm: float, cells: int) -> NEMDGeometry:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--lmp", required=True, type=Path)
+    ap.add_argument("--lmp", required=True,
+                    help='LAMMPS command, e.g. ~/lmp or "mpirun -np 32 ~/lmp"')
     ap.add_argument("--potentials", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--glass", type=Path, help="reuse a quenched glass.data")
@@ -69,6 +71,9 @@ def main(argv=None) -> int:
     ap.add_argument("--bulk-nm", type=float, default=4.0)
     ap.add_argument("--cells", type=int, default=5, help="lateral Si cells")
     ap.add_argument("--production-ps", type=float, default=500.0)
+    ap.add_argument("--steady-ps", type=float, default=100.0)
+    ap.add_argument("--timeout-h", type=float, default=10.0,
+                    help="limit for each LAMMPS stage (quench, interface anneal)")
     a = ap.parse_args(argv)
 
     flags = FlagSet()
@@ -85,7 +90,8 @@ def main(argv=None) -> int:
         nz = max(4, int(oxide_len / 7.16 * 1.05) + 1)
         qs = QuenchSpec(cells=(4, 4, nz), box=(width, width, oxide_len),
                         fix_lateral=True, quench_rate=a.quench_rate)
-        q = run_quench(a.lmp, qs, a.potentials, a.out / "quench", flags)
+        q = run_quench(a.lmp, qs, a.potentials, a.out / "quench", flags,
+                       timeout=int(a.timeout_h * 3600))
         glass, report = q.cell, q.report
     print("a-SiO2 validation:")
     print(report.table())
@@ -93,7 +99,8 @@ def main(argv=None) -> int:
 
     ispec = InterfaceSpec.from_preset(a.bonding, g, si_lattice=SI_A0_SIO_TERSOFF,
                                       lateral_cells=a.cells)
-    res = build_interface(a.lmp, glass, ispec, a.potentials, a.out / "interface", flags)
+    res = build_interface(a.lmp, glass, ispec, a.potentials, a.out / "interface", flags,
+                          timeout=int(a.timeout_h * 3600))
     print(f"\njoin: {res.join.n_si_crystal} crystal Si + {res.join.n_glass} glass atoms; "
           f"cut crosses {res.join.broken_bonds} bonds ({res.join.broken_per_nm2:.1f}/nm^2)")
     print(f"interface: {res.chemistry.si_o_bonds_per_nm2:.1f} Si(c)-O bonds/nm^2 "
@@ -104,8 +111,14 @@ def main(argv=None) -> int:
     nemd.mkdir(parents=True, exist_ok=True)
     shutil.copy(res.data_file, nemd / "interface.data")
     shutil.copy(a.potentials / "SiO.tersoff", nemd / "SiO.tersoff")
-    spec = nemd_spec(g, a.production_ps)
+    spec = nemd_spec(g, a.production_ps, a.steady_ps)
     (nemd / "nemd.in").write_text(build_input_deck(spec))
+    # spec.json lets the job loop measure the run later (agent.ingest).
+    write_spec(nemd, spec, "nemd", glass={k: round(float(v), 4) for k, v in report.defects.items()},
+               quench_rate=a.quench_rate, bonding_preset=a.bonding,
+               interface={"si_o_bonds_per_nm2": round(res.chemistry.si_o_bonds_per_nm2, 2),
+                          "coverage": round(res.chemistry.coverage, 3),
+                          "class": res.chemistry.bonding_class})
     print(f"\nNEMD directory ready: {nemd}")
     print(flags.render())
     return 0

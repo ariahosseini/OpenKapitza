@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import math
 import re
+import shlex
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -320,7 +321,7 @@ def run_quench(lmp: Path, spec: QuenchSpec, potential_dir: Path, workdir: Path,
                           comment="beta-cristobalite scaled to glass density")
     (workdir / "quench.in").write_text(build_quench_deck(spec, resume_from=done))
     log = "log.lammps" if done is None else f"log.resume{done:02d}.lammps"
-    run = subprocess.run([str(lmp), "-in", "quench.in", "-log", log], cwd=workdir,
+    run = subprocess.run([*shlex.split(str(lmp)), "-in", "quench.in", "-log", log], cwd=workdir,
                          capture_output=True, text=True, timeout=timeout)
     if run.returncode != 0:
         errors = [l for l in run.stdout.splitlines() if "ERROR" in l]
