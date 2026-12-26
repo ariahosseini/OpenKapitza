@@ -4553,3 +4553,29 @@ It is still rising with length, the opposite of converging toward the measuremen
 The 64 nm value carries NEMD_RELAX_UNSETTLED (the piston wall moved −0.82 Å
 after the relaxation), so it is low confidence, but the trend direction is not
 in doubt.
+
+## 51. Temperature dependence of Tersoff Si/Ge, 300–400 K (S-11, 25 Dec 2026)
+
+Ran on Aria's Mac (M3 Pro, 5 MPI ranks, about 1.4 h each) from
+`scripts/prepare_temperature.py`. The cell is the 16 nm base rung, 35k atoms;
+only the thermostat and reservoir temperatures change. Measured with
+`md/measure.py`. No run carries a steady-state or health warning above
+severity 1.
+
+| T (K) | h_K (MW/m²K) |
+|---|---|
+| 300 (base rung r00) | 483 ± 20 |
+| 350 | 463 ± 16 |
+| 400, seed 1 | 461 ± 30 |
+| 400, seed 2 | 502 ± 26 |
+| 400, mean of seeds | 482 ± 21 |
+
+The two 400 K seeds differ by 41 (1.0σ combined), so seed-to-seed scatter is
+about the size of the quoted block error. The block error is honest here.
+
+**Result:** h_K is flat from 300 to 400 K within ±5 %. Classical Tersoff MD
+already includes full anharmonicity and equipartition, and inelastic channels
+do not grow enough over this range to show. The 2× excess over Cheng 2021 is
+therefore not a temperature artefact, and service temperatures up to 400 K
+need no temperature correction in the MD term beyond the quantum bracket
+below θ_D (KB §31), which narrows as T rises.
