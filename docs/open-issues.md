@@ -14,6 +14,43 @@ Last updated: 18 Dec 2026 (S-5 drive question settled, KB §46). Before that: 23
 
 ---
 
+## Postponed and next steps (tracker, 26 Dec 2026)
+
+Rough times are working time here; compute time is separate. Updated as items close.
+
+**Waiting on Aria (papers, data, decisions)**
+
+| # | Item | Why | Time once available |
+|---|---|---|---|
+| W-1 | Prasher & Phelan 2006, J. Appl. Phys. 100, 063538 (Cu/Si pressed contact) | end-to-end Cu/Si check (spots + Kapitza); not found 26 Dec, postponed | ~1 h |
+| W-2 | A hard, smooth pair (ceramic or Si/Si) in vacuum that reports flatness | cleaner measured elastic check (P0-4) | ~1 h per paper |
+| W-3 | A machined metal finish measured with stylus and AFM/optical | last gap in the slope-model validation (P0-12) | ~30 min per data set |
+| W-4 | Prasher 2005 (TIM BLT rheology, P0-1); Cheng et al. 2021 DeePMD Si/Ge model (ask the authors, P4-1) | TIM thickness model; Tier-2 Si/Ge | ~1 h each |
+| W-5 | Lower the AWS spend limit (~$250) | it was raised to the $2,051 minimum for the batch | 2 min, AWS console |
+| W-6 | Repository visibility (H-1) and merging PR 1 | decisions | — |
+
+**Development (no heavy compute)**
+
+| # | Item | Time |
+|---|---|---|
+| D-1 | Stitch spectra from several instruments into one PSD (P0-12b) | ~1 h |
+| D-2 | Despike optical maps so the PSD and elastic solver can use them | ~30 min |
+| D-3 | Elastic h_c straight from a measured map (expose `contact/bem.py` in the tool and agent) | ~1 h |
+| D-4 | S-7 water / organic layer at the contact: structures, force-field mixing, NEMD decks, tests | ~2–3 h, then laptop runs of a few hours |
+| D-5 | S-8 native oxide on metal (Al₂O₃ on Al, ReaxFF or COMB): builder, decks, gate, tests | ~2–3 h, then overnight laptop or cloud runs |
+| D-6 | User study (P3-3): protocol, tasks, questionnaire, result template | ~1–2 h prep, then participants' time |
+
+**Simulation (compute-bound)**
+
+| # | Item | Prep | Compute (rough) |
+|---|---|---|---|
+| S-A | Si/Cu ≥ 2 ns production (P1-6; 25 Dec run not at steady state) | ~30 min | about a day on the Mac, or a few hours on one cloud machine |
+| S-B | Si/Ge length axis past 64 nm (P1-4; still rising 483 → 518 → 593) | ~30 min | a few hours on one cloud machine |
+| S-C | Converged Si/SiO₂: 10¹² K/s glass, 8 nm, two bonding states (P2-2/3/5/6) | ~1 h | 1–2 days on a 192-vCPU cloud machine, longer on a laptop |
+| S-D | Cluster throughput, equilibration criterion, bulk k (P1-11, P1-12, P5-1) | ~30 min | low priority |
+
+**v2 (postponed, needs a GPU):** Tier-2 MLIPs (P4-1, P1-5), SiC/GaN.
+
 ## Path to v1.0 (18 Dec 2026)
 
 Everything below, grouped by what it needs to close.
