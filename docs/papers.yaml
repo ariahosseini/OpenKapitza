@@ -922,7 +922,8 @@
     (wcqj3, 8sc7t, cjy6s, mz7z5). rms slope set by the smallest resolved
     scale. Used here: the polished-UNCD set; our stylus-equivalent slope from
     5 um AFM maps is 1.15-1.45x the stylus band value on two of three maps;
-    on as-grown UNCD (8sc7t) 50/25/10/5 um maps give 1.03/1.05/1.17/1.31x.
+    on as-grown UNCD (8sc7t) 50/25/10/5 um maps give 1.03/1.05/1.17/1.31x;
+    NCD (cjy6s) and MCD (mz7z5) 5 um maps 1.06-1.50x.
     Pitfall: at ~1 nm rms the stylus sits near its noise floor (flat band PSD).
   kb: ["52"]
 

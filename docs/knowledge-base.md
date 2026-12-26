@@ -4683,7 +4683,29 @@ The model recovers the stylus slope within 5 % from AFM maps ≥ 25 µm, and the
 error grows smoothly as the scan shrinks toward λ_s, as the extrapolated share
 (0 → 57 %) and the flag severity say. Across both surfaces, **use AFM maps of
 at least 10–25 µm; 5 µm maps give a usable bracket; maps under 2.5 µm give
-nothing.** Still untested: an engineering metal finish (ground, lapped, bead-
+nothing.**
+
+**Third and fourth checks: NCD and MCD** (same paper; doi:10.57703/ce-cjy6s and
+ce-mz7z5; `~/ok_jobs/topography/{ncd_cjy6s,mcd_mz7z5}`). These are rougher
+again (σ 56 and 72 nm, Ra in the 0.25 mm λ_c class). Only 5 µm AFM maps exist.
+Six stylus traces each give m = 0.041–0.045 (NCD) and 0.050–0.054 (MCD).
+
+| Surface | σ (band) | 5 µm AFM, model ÷ stylus (lower bound) | raw AFM ÷ stylus |
+|---|---|---|---|
+| polished UNCD | 0.9 nm | 1.15, 1.16, 2.9 | 39–54× |
+| UNCD | 7 nm | 1.31 (25/50 µm maps: 1.05/1.03) | 34× |
+| NCD | 56 nm | 1.06, 1.38, 1.50 | 8–10× |
+| MCD | 72 nm | 1.08, 1.08, 1.39 | 6–8× |
+
+**Across four surfaces and 13 maps of ≥ 5 µm: the lower bound (the default `m`)
+lands at 1.03–1.50× the stylus slope in 12 of 13 maps (one outlier at 2.9×),
+against 6–54× for the raw AFM slope.** It errs high, never low, because a 5 µm
+map leaves about 55 % of the band's slope² to the flat extension. The upper
+bound (no roll-off) is 3–5× high on these films and is a loose ceiling only.
+Practical rule: quote `m` from maps ≥ 25 µm as within ~5 %; from 5–10 µm maps,
+as 1.0–1.5× high.
+
+Still untested: an engineering metal finish (ground, lapped, bead-
 blasted) with σ in the 0.1–1 µm CMY range, where the band is 0.8 mm wide. The
 Surface-Topography Challenge CrN set (Pradhan et al., Tribol. Lett. 73, 110
 (2025)) is the next candidate.
