@@ -4664,6 +4664,26 @@ than the flat lower bound here. The lower bound is the default and stays so.
 (fitted H < 0), so at 0.9 nm rms the Alpha-Step is near its noise floor, and
 Gujrati et al. note a stylus artefact on this sample. The true band slope may
 be below 0.00066, which would make the AFM predictions read slightly higher
-still. A rougher surface (UNCD `8sc7t`, NCD, MCD, or the Surface-Topography
-Challenge CrN set; Pradhan et al., Tribol. Lett. 73, 110 (2025)) would test
-the model away from the stylus noise floor.
+still.
+
+**Second check: as-grown UNCD** (same paper; data doi:10.57703/ce-8sc7t, CC BY 4.0;
+`~/ok_jobs/topography/uncd_8sc7t`). It is 8× rougher (σ ≈ 7 nm in the band), so
+the stylus is well above its floor. **Reference:** 20 stylus traces (0.3–10 mm
+at 0.1 µm) through the ISO band (λ_c = 0.08 mm) give m = 0.0061–0.0074,
+median 0.0065 for traces ≥ 1 mm. Trace length barely matters, as it should.
+
+| AFM map | stylus-equivalent m (lower – upper) | ÷ stylus | raw AFM m ÷ stylus |
+|---|---|---|---|
+| 50 µm | 0.0067 | **1.03** | 12× |
+| 25 µm | 0.0068 | **1.05** | 13× |
+| 10 µm | 0.0076 – 0.0078 | **1.17–1.21** | 20× |
+| 5 µm | 0.0085 – 0.0114 | **1.31–1.76** | 34× |
+
+The model recovers the stylus slope within 5 % from AFM maps ≥ 25 µm, and the
+error grows smoothly as the scan shrinks toward λ_s, as the extrapolated share
+(0 → 57 %) and the flag severity say. Across both surfaces, **use AFM maps of
+at least 10–25 µm; 5 µm maps give a usable bracket; maps under 2.5 µm give
+nothing.** Still untested: an engineering metal finish (ground, lapped, bead-
+blasted) with σ in the 0.1–1 µm CMY range, where the band is 0.8 mm wide. The
+Surface-Topography Challenge CrN set (Pradhan et al., Tribol. Lett. 73, 110
+(2025)) is the next candidate.
