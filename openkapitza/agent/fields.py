@@ -224,6 +224,16 @@ FIELDS: list[Field] = [
           kind="choice", choices=("um", "nm", "m", "mm"),
           applies=lambda a: bare(a) and bool(a.get("topography_a") or a.get("topography_b")),
           required=no, default="um", default_reason="the common profilometer unit"),
+    Field("topography_combine", "The files: several maps from the same instrument "
+          "(median), or different instruments to join into one spectrum (stitch)?",
+          "Maps from one instrument are compared and the median slope used. Spectra from "
+          "different instruments (e.g. optical plus AFM) are stitched so the stylus band "
+          "is covered with little extrapolation.",
+          kind="choice", choices=("median", "stitch"),
+          applies=lambda a: bare(a) and any("," in str(a.get(k) or "") or ";" in
+                                            str(a.get(k) or "")
+                                            for k in ("topography_a", "topography_b")),
+          required=no, default="median", default_reason="same-instrument maps assumed"),
     Field("slope_instrument", "How were the slopes measured: stylus profilometer, "
           "optical profiler, or AFM?",
           "CMY was calibrated on stylus slopes. Finer instruments report larger slopes "

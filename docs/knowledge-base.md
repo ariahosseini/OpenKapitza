@@ -4862,3 +4862,54 @@ semi-fine set is in the transition band, not purely elastic. The fine set is
 elastic, but its result depends on a flatness the paper does not report. The
 authors attribute some irreversibility to a soft surface oxide. A hard-pair set
 that reports flatness is still wanted.
+
+## 54. Spikes and multi-instrument stitching (D-2, D-1, 26 Dec 2026)
+
+**Despiking (`contact/psd.despike`).** A point is a spike when it departs
+from its local median (5 px, then 9 px) by more than 6 robust standard
+deviations of those departures and by more than 3 robust height spreads.
+The second test keeps the steep walls of rough surfaces. NaN dropouts are
+filled with the local median. Line profiles with gaps are now interpolated
+instead of joined end to end, which used to shift the pitch. Numpy only.
+
+On the real maps (KB §52), the fraction replaced was 0.01–0.05 % on the
+Inconel 10× maps and the AFM maps, 0.4–2.5 % on the Inconel 50× maps (mostly
+dropouts), and 0.6–0.7 % on the CrN A54 optical maps (kurtosis 635–830).
+The slope changed only on A54 (1.12 → 0.39× and 1.10 → 0.70× the stylus value)
+and on one C53 AFM map (1.30 → 0.47×). The Inconel 50× over-prediction (2–4×)
+is not caused by spikes.
+
+The A54 case shows the limit. PVD CrN carries droplets (macroparticles) that
+a stylus also rides over, so the "spikes" may be real, and the near-perfect
+1.1× agreement before despiking suggests they are. **Default behaviour:**
+maps are kept as measured. The despiked spectrum is computed alongside, and
+when the two slopes differ by more than 20 % the tool reports both
+(CAUTION) and widens the uncertainty to span them. `clean=True` removes the
+spikes and `clean=False` skips the check.
+
+**Stitching (`contact/psd.stitch_psds`).** Each spectrum is cut to its
+reliable window: from its first retained bin up to half its Nyquist
+wavenumber. The windows are merged on a log grid, and where they overlap log C
+is averaged with weights that fall to near zero at each window's edges. The
+median power ratio between instruments in an overlap is reported, and above
+3× it is a WARNING. Builder: `topography_combine="stitch"`. Agent:
+`topography_combine`, and `path@dx_um` gives each file its own pixel size.
+
+Real sets. Ratios are the model value ÷ the stylus band value:
+
+| Surface | instruments | best single m (σ) | stitched m (σ) | overlap mismatch |
+|---|---|---|---|---|
+| UNCD | AFM 10/25/50 µm | 1.01 (0.85) | 1.04 (0.86) | 1.4× INFO |
+| A54 CrN | optical 288/96 µm + AFM 20/5 µm | 1.12 (0.99) | 0.92 (0.90) | 6.6× WARNING |
+| C53 CrN | confocal 283 µm + AFM 10 µm | 1.64 (0.82) | 1.09 (0.74) | 16.9× WARNING |
+| Si sinusoid | optical 5×/10× + AFM 20 µm | 0.57–1.15 (0.36–0.64) | 0.74 (0.51) | 4.0× WARNING |
+| Inconel 625 | WLI 10× + 50× | 1.75 (0.50) | 1.90 (0.53) | 4.0× WARNING |
+
+Synthetic check (`tests/test_psd.py::Stitch`): a 4 mm "optical" profile and a
+40 µm "AFM" scan of one surface, stitched, give the band m and σ within 15 %
+with < 5 % extrapolated, while the AFM alone extrapolates > 30 % of σ².
+
+**What it does and does not do.** Stitching removes the extrapolation and the
+need to pick an instrument. It cannot make inconsistent instruments agree.
+On four of the five real sets the instruments disagree by 4–17× in their
+overlap, and the tool now says so instead of quietly using one of them.

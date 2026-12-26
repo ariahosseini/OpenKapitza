@@ -231,9 +231,12 @@ def psd_from_profiles(profiles, dx: float, *, source: str = "profile") -> Profil
     N0 = None
     for z in profiles:
         z = np.asarray(z, float)
-        z = z[np.isfinite(z)]
-        if z.size < 16:
-            continue
+        ok = np.isfinite(z)
+        if ok.sum() < 16 or ok.mean() < 0.9:
+            continue                  # mostly missing: skip the line
+        if not ok.all():              # fill dropouts in place, keeping the pitch
+            i = np.arange(z.size)
+            z = np.interp(i, i[ok], z[ok])
         if N0 is None:
             N0 = z.size
         if z.size != N0:
@@ -274,6 +277,165 @@ def psd_from_map(Z: np.ndarray, dx: float, dy: float | None = None, *,
     psd = psd_from_profiles(rows, dx, source=source)
     psd.meta.update(map_shape=Z.shape)
     return psd
+
+
+# --------------------------------------------------------------------------
+# Cleaning: spikes and dropouts (D-2, KB 54)
+# --------------------------------------------------------------------------
+
+DESPIKE_K = 6.0          # residual threshold in robust standard deviations
+HEIGHT_K = 3.0           # ... and in robust height spreads
+
+
+def _median_filter(Z: np.ndarray, w: int) -> np.ndarray:
+    """Local median over a w (1-D) or w x w (2-D) window, edges reflected; numpy only."""
+    from numpy.lib.stride_tricks import sliding_window_view as swv
+    h = w // 2
+    if Z.ndim == 1:
+        return np.median(swv(np.pad(Z, h, mode="reflect"), w), axis=-1)
+    P = np.pad(Z, h, mode="reflect")
+    out = np.empty_like(Z)
+    rows = max(1, 4_000_000 // (Z.shape[1] * w * w))       # bound the memory
+    for r0 in range(0, Z.shape[0], rows):
+        r1 = min(Z.shape[0], r0 + rows)
+        win = swv(P[r0:r1 + 2 * h], (w, w))
+        out[r0:r1] = np.median(win.reshape(win.shape[0], win.shape[1], -1), axis=-1)
+    return out
+
+
+def despike(Z: np.ndarray, *, k: float = DESPIKE_K, window: int = 5,
+            passes: int = 2) -> tuple[np.ndarray, float]:
+    """Remove isolated spikes and fill dropouts in a profile or height map.
+
+    Optical profilers (white-light, confocal) return single-pixel or
+    small-cluster spikes at steep walls and on dust, and NaN dropouts where no
+    signal came back; one spike of 100 sigma carries more slope^2 than the rest
+    of the map. A point is a spike when it departs from the local median
+    (`window` points, or `window` x `window` pixels) by more than `k` robust
+    standard deviations (1.4826 x MAD) of all such departures AND by more than
+    3 robust height spreads, so the steep walls of a rough surface survive. Spikes and NaNs
+    are replaced by the local median; two passes with a growing window catch
+    small clusters. Real pits and peaks wider than the window are kept.
+
+    Returns the cleaned array and the fraction of points replaced.
+    """
+    Z = np.array(Z, float)
+    bad_total = ~np.isfinite(Z)
+    if bad_total.all():
+        raise ValueError("no finite heights")
+    if bad_total.any():
+        Z[bad_total] = np.nanmedian(Z)
+    spread = 1.4826 * np.median(np.abs(Z - np.median(Z)))
+    w = window
+    for _ in range(passes):
+        med = _median_filter(Z, w)
+        r = Z - med
+        mad = 1.4826 * np.median(np.abs(r - np.median(r)))
+        if mad <= 0:
+            break
+        # a spike must stand out both locally and against the height spread,
+        # so steep but real walls of a rough surface are kept
+        spikes = (np.abs(r) > k * mad) & (np.abs(r) > HEIGHT_K * spread)
+        if not spikes.any():
+            break
+        Z[spikes] = med[spikes]
+        bad_total |= spikes
+        w = 2 * w - 1
+    # dropouts first set to the global median: replace by the local median now
+    if bad_total.any():
+        med = _median_filter(Z, w)
+        Z[bad_total] = med[bad_total]
+    return Z, float(bad_total.mean())
+
+
+# --------------------------------------------------------------------------
+# Stitching spectra from several instruments (D-1, KB 54)
+# --------------------------------------------------------------------------
+
+STITCH_MISMATCH_WARN = 3.0     # C ratio between instruments in their overlap
+
+
+def reliable_window(psd: ProfilePSD, *, low_bins: int = 0, high_fraction: float = 0.5
+                    ) -> tuple[float, float]:
+    """q range where a measured spectrum is trusted.
+
+    Low end: the first retained bin (`psd_from_profiles` already drops the
+    leaky lowest one), or `low_bins` further in. High end: half the Nyquist wavenumber, where pixel averaging,
+    the optical transfer function or the tip begin to cut the spectrum
+    (Jacobs, Junge & Pastewka 2017 discuss the tip limit). A spectrum from a
+    table or model is trusted over its whole range.
+    """
+    if "dx" not in psd.meta:
+        return psd.q_min, psd.q_max
+    q_lo = psd.q[min(low_bins, psd.q.size - 1)]
+    q_hi = max(q_lo * 1.5, high_fraction * np.pi / psd.meta["dx"])
+    return float(q_lo), float(min(q_hi, psd.q_max))
+
+
+def stitch_psds(psds, flags: FlagSet | None = None, *, side: str = "",
+                n_per_decade: int = 40) -> ProfilePSD:
+    """One spectrum from several instruments' spectra of the same surface.
+
+    Each spectrum is cut to its reliable window and the windows are merged on a
+    common log-spaced grid; where windows overlap, log C is averaged with
+    weights that fall to near zero at each window's edges. The
+    overlap is also where instruments can be compared: a median C ratio beyond
+    3x between two of them is flagged (calibration, filtering, or a scan that
+    flattened away its long wavelengths). The stitched spectrum then gives the
+    stylus band with far less extrapolation than any single instrument.
+    """
+    flags = flags if flags is not None else FlagSet()
+    psds = list(psds)
+    if len(psds) < 2:
+        raise ValueError("stitching needs two or more spectra")
+    wins = [reliable_window(p) for p in psds]
+    lo, hi = min(w[0] for w in wins), max(w[1] for w in wins)
+    n = max(8, int(n_per_decade * math.log10(hi / lo)) + 1)
+    q = np.geomspace(lo, hi, n)
+    logs = np.full((len(psds), n), np.nan)
+    wts = np.zeros((len(psds), n))
+    for i, (p, (a, b)) in enumerate(zip(psds, wins)):
+        m = (q >= a) & (q <= b)
+        logs[i, m] = np.log(p.evaluate(q[m]))
+        # trust falls toward a window's edges (leakage below, smoothing above):
+        # weight by log-distance to the nearer edge, so transitions are smooth
+        wts[i, m] = np.minimum(np.log(q[m] / a), np.log(b / q[m])) + 0.05
+    cover = np.isfinite(logs).sum(0)
+    keep = cover > 0
+    C = np.exp(np.nansum(np.nan_to_num(logs[:, keep]) * wts[:, keep], axis=0)
+               / wts[:, keep].sum(0))
+    worst = 1.0
+    pair = None
+    for i in range(len(psds)):
+        for j in range(i + 1, len(psds)):
+            both = np.isfinite(logs[i]) & np.isfinite(logs[j])
+            if both.sum() >= 3:
+                r = float(np.exp(abs(np.median(logs[i, both] - logs[j, both]))))
+                if r > worst:
+                    worst, pair = r, (psds[i].source, psds[j].source)
+    gaps = int(((cover == 0) & (q > lo) & (q < hi)).sum())
+    names = ", ".join(p.source or f"#{k}" for k, p in enumerate(psds))
+    out = ProfilePSD(q[keep], C, source=f"stitched({names})",
+                     meta=dict(stitched=len(psds), windows=wins, mismatch=worst,
+                               gap_points=gaps,
+                               length=max(p.meta.get("length", 0) for p in psds),
+                               despiked_fraction=max(p.meta.get("despiked_fraction", 0.0)
+                                                     for p in psds)))
+    sev = Severity.WARNING if worst > STITCH_MISMATCH_WARN else Severity.INFO
+    flags.add(
+        Code.SLOPE_FROM_PSD, sev,
+        f"Surface {side}: spectra of {len(psds)} instruments stitched "
+        f"({2 * np.pi / hi * 1e6:.3g} um to {2 * np.pi / lo * 1e6:.3g} um wavelength)."
+        + (f" Where they overlap they differ by up to {worst:.1f}x in power "
+           f"({pair[0]} vs {pair[1]}), so at least one is mis-scaled or over-filtered."
+           if pair and sev > Severity.INFO else "")
+        + (f" {gaps} grid points between the windows are bridged by interpolation."
+           if gaps else ""),
+        remedy=("Check each instrument's calibration and processing (plane or line "
+                "flattening, filters); drop the outlying one or give the stylus trace."
+                if sev > Severity.INFO else None),
+        side=side, n_instruments=len(psds), mismatch=worst)
+    return out
 
 
 # --------------------------------------------------------------------------
@@ -479,6 +641,35 @@ def stylus_equivalent(psd: ProfilePSD, flags: FlagSet | None = None, *,
             f"stylus-equivalent one. Using the measured slope directly in CMY would "
             f"over-predict h_c by about that factor; the stylus-equivalent value is used.",
             instrument=instrument, slope_ratio=res.slope_ratio)
+    clean = psd.meta.get("clean_psd")
+    if clean is not None:
+        mc = stylus_equivalent(clean, None, band=chosen).m.si
+        frac = psd.meta.get("spike_fraction", 0.0)
+        change = mc / res.m.si if res.m.si > 0 else 1.0
+        if abs(math.log(change)) > math.log(1.2):
+            res.m = res.m.with_(uncertainty=math.hypot(res.m.uncertainty or 0.0,
+                                                       abs(res.m.si - mc)))
+            flags.add(
+                Code.SLOPE_FROM_PSD, Severity.CAUTION,
+                f"Surface {side}: {frac:.2%} of the map's points are spikes or dropouts, "
+                f"and they carry much of its slope: with them m = {res.m.si:.3g}, without "
+                f"them m = {mc:.3g} ({change:.2f}x). They may be artefacts (optical "
+                f"spikes at steep walls, noise) or real particles a stylus would also "
+                f"touch; the data cannot tell. The uncertainty now spans both.",
+                remedy="Look at the map: isolated one-pixel needles are artefacts (reload "
+                       "with clean=True); rounded bumps several pixels wide are real.",
+                side=side, spike_fraction=frac, m_despiked=mc)
+    frac = psd.meta.get("despiked_fraction", 0.0)
+    if frac > 0.001:
+        flags.add(
+            Code.SLOPE_FROM_PSD, Severity.CAUTION if frac > 0.05 else Severity.INFO,
+            f"Surface {side}: {frac:.1%} of the height points were spikes or dropouts and "
+            f"were replaced by the local median before the spectrum was taken."
+            + (" That much repair means the measurement struggled (steep walls, low "
+               "reflectivity); the slope is less certain." if frac > 0.05 else ""),
+            remedy=("Use a lower magnification or a stylus trace for this surface."
+                    if frac > 0.05 else None),
+            side=side, despiked_fraction=frac)
     if H is not None and not 0.0 < H < 1.0:
         flags.add(
             Code.SLOPE_FROM_PSD, Severity.CAUTION,
@@ -568,7 +759,8 @@ _UNITS = {"m": 1.0, "mm": 1e-3, "um": 1e-6, "µm": 1e-6, "nm": 1e-9, "pm": 1e-12
 
 
 def load_topography(path: str | Path, *, dx_um: float | None = None,
-                    height_unit: str = "um", length_unit: str = "um") -> ProfilePSD:
+                    height_unit: str = "um", length_unit: str = "um",
+                    clean: bool | None = None) -> ProfilePSD:
     """Read a profile or height map and return its line-scan PSD.
 
     Supported, by content:
@@ -579,6 +771,12 @@ def load_topography(path: str | Path, *, dx_um: float | None = None,
     - `.npy`: 1-D profile or 2-D map, pitch `dx_um`.
     Lines starting with '#', ';' or a letter are treated as header and skipped.
     Units: `height_unit` and `length_unit` from m, mm, um, nm, pm.
+    Spikes (`despike`): `clean=True` removes them, `clean=False` leaves the
+    data alone, and the default (None) keeps the data as measured but, for
+    maps, also attaches the despiked spectrum as `meta["clean_psd"]`.
+    `stylus_equivalent` then reports both slopes when they differ: a spike
+    can be an optical artefact or a real particle (PVD droplets, dust) that a
+    stylus would also feel, and the data alone cannot tell which (KB 54).
     """
     p = Path(path)
     hs = _UNITS[height_unit]
@@ -589,8 +787,8 @@ def load_topography(path: str | Path, *, dx_um: float | None = None,
             raise ValueError("an .npy file needs dx_um (pixel / sample pitch)")
         dx = dx_um * 1e-6
         if data.ndim == 1:
-            return psd_from_profiles(data * hs, dx, source=p.name)
-        return psd_from_map(data * hs, dx, source=p.name)
+            return _profile(data * hs, dx, p.name, clean)
+        return _map(data * hs, dx, p.name, clean)
 
     rows = []
     for line in p.read_text(errors="replace").splitlines():
@@ -609,13 +807,37 @@ def load_topography(path: str | Path, *, dx_um: float | None = None,
     if width == 1:
         if dx_um is None:
             raise ValueError("a single-column profile needs dx_um (sample pitch)")
-        return psd_from_profiles(arr[:, 0] * hs, dx_um * 1e-6, source=p.name)
+        return _profile(arr[:, 0] * hs, dx_um * 1e-6, p.name, clean)
     if width == 2:
         x = arr[:, 0] * ls
         dxs = np.diff(x)
         if not np.all(dxs > 0) or np.std(dxs) > 0.01 * np.mean(dxs):
             raise ValueError(f"{p.name}: positions must increase at a constant pitch")
-        return psd_from_profiles(arr[:, 1] * hs, float(np.mean(dxs)), source=p.name)
+        return _profile(arr[:, 1] * hs, float(np.mean(dxs)), p.name, clean)
     if dx_um is None:
         raise ValueError(f"{p.name} looks like a height map; give dx_um (pixel size)")
-    return psd_from_map(arr * hs, dx_um * 1e-6, source=p.name)
+    return _map(arr * hs, dx_um * 1e-6, p.name, clean)
+
+
+def _profile(z, dx, name, clean):
+    if not clean:
+        return psd_from_profiles(z, dx, source=name)
+    z, frac = despike(z)
+    psd = psd_from_profiles(z, dx, source=name)
+    psd.meta["despiked_fraction"] = frac
+    return psd
+
+
+def _map(Z, dx, name, clean):
+    if clean is False:
+        return psd_from_map(Z, dx, source=name)
+    Zc, frac = despike(Z)
+    if clean:
+        psd = psd_from_map(Zc, dx, source=name)
+        psd.meta["despiked_fraction"] = frac
+        return psd
+    psd = psd_from_map(Z, dx, source=name)
+    if frac > 0:
+        psd.meta["clean_psd"] = psd_from_map(Zc, dx, source=name + " (despiked)")
+        psd.meta["spike_fraction"] = frac
+    return psd

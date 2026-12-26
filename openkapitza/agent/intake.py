@@ -120,10 +120,19 @@ class Intake:
                 if a.get(k):
                     paths = [x.strip() for x in str(a[k]).replace(";", ",").split(",")
                              if x.strip()]
-                    kw[k] = [str(Path(x).expanduser()) for x in paths]
+                    items = []
+                    for x in paths:
+                        head, sep, tail = x.rpartition("@")
+                        try:
+                            items.append((str(Path(head).expanduser()), float(tail))
+                                         if sep else str(Path(x).expanduser()))
+                        except ValueError:
+                            items.append(str(Path(x).expanduser()))
+                    kw[k] = items
             if a.get("topography_a") or a.get("topography_b"):
                 kw["topography_dx_um"] = a.get("topography_dx_um")
                 kw["topography_height_unit"] = a.get("topography_height_unit", "um")
+                kw["topography_combine"] = a.get("topography_combine", "median")
             if a.get("medium", "air") != "vacuum":
                 kw.update(gas=a.get("medium", "air"),
                           gas_pressure_kPa=a.get("gas_pressure_kPa", 101.325))

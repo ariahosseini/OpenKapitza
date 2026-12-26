@@ -68,6 +68,7 @@ def build_joint(
     topography_dx_um: float | None = None,
     topography_height_unit: str = "um",
     topography_length_unit: str = "um",
+    topography_combine: str = "median",
 ) -> JointInputs:
     """Assemble a JointInputs from values in laboratory units.
 
@@ -105,7 +106,9 @@ def build_joint(
 
     `topography_*` is a side's measured profile or height map (a file path for
     `contact.psd.load_topography`, a `ProfilePSD`, or a list of them for several maps
-    of the same surface: median slope, spread flagged). Its spectrum is passed
+    of the same surface: median slope, spread flagged; a (path, dx_um) pair
+    gives a file its own pixel size). `topography_combine="stitch"` instead
+    merges the files' spectra into one (different instruments, KB 54). Its spectrum is passed
     through the ISO stylus band to give the stylus-equivalent sigma and slope
     CMY was calibrated on (P0-12, KB 52). Numbers given explicitly win: a
     measured `sigma_*_um` is kept and only the slope is taken from the
@@ -154,11 +157,25 @@ def build_joint(
     def topo(source, side: str):
         if source is None:
             return None
-        from .contact.psd import ProfilePSD, load_topography, stylus_equivalent_multi
-        srcs = source if isinstance(source, (list, tuple)) else [source]
-        psds = [s if isinstance(s, ProfilePSD) else load_topography(
-            s, dx_um=topography_dx_um, height_unit=topography_height_unit,
-            length_unit=topography_length_unit) for s in srcs]
+        from .contact.psd import (ProfilePSD, load_topography, stitch_psds,
+                                  stylus_equivalent, stylus_equivalent_multi)
+        srcs = [source] if isinstance(source, (str, ProfilePSD)) or (
+            isinstance(source, tuple) and len(source) == 2
+            and isinstance(source[1], (int, float))) else list(source)
+
+        def one(item):
+            if isinstance(item, ProfilePSD):
+                return item
+            path, dx = (item if isinstance(item, tuple) else (item, topography_dx_um))
+            return load_topography(path, dx_um=dx, height_unit=topography_height_unit,
+                                   length_unit=topography_length_unit)
+
+        psds = [one(x) for x in srcs]
+        if topography_combine == "stitch" and len(psds) > 1:
+            return stylus_equivalent(stitch_psds(psds, flags, side=side.upper()), flags,
+                                     side=side.upper(), instrument=slope_instrument)
+        if topography_combine not in ("median", "stitch"):
+            raise ValueError("topography_combine must be 'median' or 'stitch'")
         return stylus_equivalent_multi(psds, flags, side=side.upper(),
                                        instrument=slope_instrument)
 

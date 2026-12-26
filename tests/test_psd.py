@@ -12,7 +12,7 @@ from openkapitza.agent.intake import Intake
 from openkapitza.contact.psd import (
     MEAN_ABS_OVER_RMS, StylusBand, band_moments, iso_band_for_Ra, load_topography,
     psd_from_map, psd_from_profiles, psd_from_table, self_affine_psd, stylus_equivalent,
-    stylus_equivalent_multi,
+    stylus_equivalent_multi, despike, stitch_psds,
 )
 from openkapitza.schema import FlagSet, Provenance, Severity
 from openkapitza.schema.flags import Code
@@ -186,6 +186,90 @@ class Multi(unittest.TestCase):
         self.assertEqual(j.surface_a.m.provenance, Provenance.COMPUTED)
 
 
+def synth_map(n, dx, seed=0):
+    """Isotropic map with the TRUE spectrum (random phase)."""
+    rng = np.random.default_rng(seed)
+    k = 2 * np.pi * np.fft.fftfreq(n, d=dx)
+    q = np.hypot(k[None, :], k[:, None])
+    C1 = TRUE.evaluate(np.where(q > 0, q, 1.0))
+    # 2-D isotropic PSD from the 1-D one for a self-affine tail: C2 ~ C1 / q (shape only)
+    A = np.sqrt(np.where(q > 0, C1 / np.where(q > 0, q, 1.0), 0.0))
+    z = np.real(np.fft.ifft2(A * np.exp(2j * np.pi * rng.random((n, n)))))
+    return z / z.std() * 0.2e-6
+
+
+class Despike(unittest.TestCase):
+    def test_spikes_removed_and_dropouts_filled(self):
+        z = synth_map(128, 0.2e-6)
+        dirty = z.copy()
+        rng = np.random.default_rng(5)
+        idx = rng.choice(z.size, 40, replace=False)
+        dirty.flat[idx] += 50 * z.std() * np.sign(rng.standard_normal(40))
+        dirty.flat[rng.choice(z.size, 30, replace=False)] = np.nan
+        clean, frac = despike(dirty)
+        self.assertTrue(np.isfinite(clean).all())
+        self.assertAlmostEqual(frac, 70 / z.size, delta=20 / z.size)
+        self.assertLess(np.abs(clean - z).max(), 5 * z.std())
+
+    def test_a_clean_rough_surface_is_left_alone(self):
+        z = synth_map(128, 0.2e-6, seed=2)
+        _, frac = despike(z)
+        self.assertLess(frac, 1e-3)
+
+    def test_spiky_map_reports_both_slopes(self):
+        z = synth_map(256, 0.2e-6, seed=3)
+        rng = np.random.default_rng(1)
+        z.flat[rng.choice(z.size, 60, replace=False)] += 80 * z.std()
+        d = Path(tempfile.mkdtemp())
+        np.save(d / "m.npy", z)
+        p = load_topography(d / "m.npy", dx_um=0.2, height_unit="m")
+        self.assertIn("clean_psd", p.meta)
+        f = FlagSet()
+        r = stylus_equivalent(p, f, band=STYLUS)
+        hit = [x for x in f.flags if "m_despiked" in x.context]
+        self.assertEqual(len(hit), 1)
+        self.assertLess(hit[0].context["m_despiked"], r.m.si)
+        self.assertGreater(r.m.uncertainty, abs(r.m.si - hit[0].context["m_despiked"]) * 0.99)
+        q = load_topography(d / "m.npy", dx_um=0.2, height_unit="m", clean=True)
+        self.assertAlmostEqual(stylus_equivalent(q, None, band=STYLUS).m.si,
+                               hit[0].context["m_despiked"], delta=1e-12)
+
+
+class Stitch(unittest.TestCase):
+    def setUp(self):
+        # "optical": 4 mm at 2 um pitch; "AFM": 40 um at 20 nm. Same surface.
+        self.opt = psd_from_profiles(synth_profiles(TRUE, 2000, 2e-6, 8), 2e-6)
+        self.afm = psd_from_profiles(synth_profiles(TRUE, 2000, 20e-9, 16, seed=4), 20e-9)
+
+    def test_stitched_covers_band_without_extrapolation(self):
+        f = FlagSet()
+        st = stitch_psds([self.opt, self.afm], f)
+        r = stylus_equivalent(st, None, band=STYLUS)
+        a = stylus_equivalent(self.afm, None, band=STYLUS)
+        self.assertLess(r.height_extrapolated, 0.05)
+        self.assertGreater(a.height_extrapolated, 0.3)
+        m_true = TRUE_BAND["slope_rms"] * MEAN_ABS_OVER_RMS
+        self.assertAlmostEqual(r.m.si / m_true, 1.0, delta=0.15)
+        self.assertAlmostEqual(r.sigma.si / TRUE_BAND["h_rms"], 1.0, delta=0.15)
+        self.assertEqual(f.worst, Severity.INFO)
+
+    def test_mis_scaled_instrument_is_flagged(self):
+        bad = psd_from_table(self.afm.q, self.afm.C * 10)
+        bad.meta["dx"] = 20e-9
+        f = FlagSet()
+        st = stitch_psds([self.opt, bad], f)
+        self.assertGreater(st.meta["mismatch"], 3.0)
+        self.assertEqual(f.worst, Severity.WARNING)
+
+    def test_builder_stitch_mode(self):
+        f = FlagSet()
+        j = build_joint("SS304", "SS304", sigma_b_um=0.5, slope_b=0.1, pressure_MPa=1,
+                        temperature_K=300, topography_a=[self.opt, self.afm],
+                        topography_combine="stitch", flags=f)
+        self.assertEqual(j.surface_a.m.provenance, Provenance.COMPUTED)
+        self.assertTrue(any("stitched" in x.message for x in f.flags))
+
+
 class Files(unittest.TestCase):
     def setUp(self):
         self.d = Path(tempfile.mkdtemp())
@@ -283,6 +367,22 @@ class Agent(unittest.TestCase):
         kw = it.build_kwargs()
         self.assertEqual(kw["topography_a"], [str(d / "a.npy")])
         self.assertEqual(kw["slope_instrument"], "afm")
+        j = build_joint(**kw)
+        self.assertEqual(j.surface_a.m.provenance, Provenance.COMPUTED)
+
+    def test_per_file_pixel_size_and_stitch_choice(self):
+        d = Path(tempfile.mkdtemp())
+        np.save(d / "a.npy", np.array(synth_profiles(TRUE, 1024, 0.5e-6, 4)))
+        np.save(d / "b.npy", np.array(synth_profiles(TRUE, 1024, 20e-9, 4, seed=2)))
+        it = self._intake(None)
+        it.set("topography_a", f"{d / 'a.npy'}@0.5, {d / 'b.npy'}@0.02")
+        it.set("topography_height_unit", "m")
+        self.assertIn("topography_combine", [f.name for f in it.applicable()])
+        it.set("topography_combine", "stitch")
+        it.set("slope_b", "0.1")
+        kw = it.build_kwargs()
+        self.assertEqual(kw["topography_a"], [(str(d / "a.npy"), 0.5), (str(d / "b.npy"), 0.02)])
+        self.assertEqual(kw["topography_combine"], "stitch")
         j = build_joint(**kw)
         self.assertEqual(j.surface_a.m.provenance, Provenance.COMPUTED)
 
