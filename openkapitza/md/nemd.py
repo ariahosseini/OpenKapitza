@@ -414,7 +414,12 @@ class NEMDSpec:
     # Production then records the layer's mean-square displacement to
     # gas_msd.dat: in-plane diffusion tells a mobile 2-D fluid from an
     # adsorbed solid (the He question, KB 26, 35).
-    gas_type: int | None = None
+    gas_type: int | tuple[int, ...] | None = None
+    # Molecular interlayer (structure/contamination.py, open issue S-7): the
+    # atom style ("full" for water or alkanes) and the lines that define the
+    # bonded terms, special-bond exclusions and the rigid-water constraint.
+    atom_style: str = "atomic"
+    molecular_block: str | None = None
     # Intermixed interface (open issue S-9, KB 30): the n (100) atomic layers
     # nearest the plane, n/2 on each side, get a linear Ge fraction from
     # (0.5/n) to (1 - 0.5/n) by swapping atom types in place (`set type/ratio`,
@@ -539,13 +544,13 @@ DECK = """\
 units           metal
 dimension       3
 boundary        {boundary}
-atom_style      atomic
+atom_style      {atom_style}
 timestep        {timestep_ps:.6f}
 
 {structure_block}
 pair_style      {pair_style}
 {pair_coeff_line}
-
+{molecular_block}
 # ---- regions, in Angstrom -------------------------------------------------
 region          wall_lo  block INF INF INF INF INF {z_wall_lo:.4f} units box
 region          hot      block INF INF INF INF {z_wall_lo:.4f} {z_hot_end:.4f} units box
@@ -1223,7 +1228,7 @@ def _gas_block(spec: NEMDSpec) -> str:
     return (
         "# Gas-layer mobility: mean-square displacement from the start of\n"
         "# production (unwrapped; centre-of-mass drift removed), in A^2.\n"
-        f"group           ggas type {spec.gas_type}\n"
+        f"group           ggas type {' '.join(map(str, spec.gas_type)) if isinstance(spec.gas_type, (tuple, list)) else spec.gas_type}\n"
         "compute         gmsd ggas msd com yes\n"
         f"fix             gasmsd all ave/time {spec.profile_every} 1 {spec.profile_every} "
         f"c_gmsd[1] c_gmsd[2] c_gmsd[3] file {GAS_MSD_FILE}\n")
@@ -1382,6 +1387,8 @@ def _build_input_deck_raw(spec: NEMDSpec) -> str:
         reservoir_thermo="f_hot f_cold" if spec.flux_mode == "langevin" else "v_ehot v_ecold",
         checkpoint_off=checkpoint_off,
         structure_block=structure_block,
+        atom_style=spec.atom_style,
+        molecular_block=(spec.molecular_block.rstrip("\n") + "\n") if spec.molecular_block else "",
         element_a=spec.element_a,
         element_b=spec.element_b,
         pair_style=(spec.pair_block.strip().splitlines()[0].split(None, 1)[1]

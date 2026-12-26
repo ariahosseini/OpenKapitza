@@ -4951,3 +4951,53 @@ The optical maps, which stalled the solver before despiking (§53), now solve
 in 5–25 s. At light load the correction depends strongly on the surface:
 0.2× for C53 and 3.9× for one polished UNCD map. For those surfaces a map is
 worth giving.
+
+## 56. Water and hydrocarbon films at the contact (S-7 / D-4, 26 Dec 2026)
+
+Surfaces assembled in air carry adsorbed water and adventitious
+hydrocarbons, typically 0.3–1 nm. `structure/contamination.py` puts such a
+film between the two solids of the non-bonded column (§26: one Tersoff per
+side, so no bond forms across) and writes the NEMD job;
+`scripts/prepare_contamination.py` writes the sweep.
+
+**Force fields (published, nothing fitted here).**
+
+- Water: SPC/E (Berendsen et al. 1987), rigid by SHAKE. Electrostatics by
+  damped shifted force (Fennell & Gezelter 2006, α = 0.2 Å⁻¹, 12 Å),
+  because z is non-periodic and Ewald would need a slab correction.
+  `coulomb="cut"` falls back to a plain cut-off when LAMMPS lacks EXTRA-PAIR.
+- Alkane: TraPPE-UA (Martin & Siepmann 1998), n-decane by default, with
+  harmonic bonds at 1.54 Å in place of fixed lengths, the TraPPE angle and
+  the OPLS-form torsion. United atoms: no C–H modes, which sit far above the
+  0–15 THz solid phonons that carry the heat.
+- Solid–film: UFF for the solid, Lorentz–Berthelot mixing, H without LJ.
+  The solid is uncharged, so water feels it only through LJ: this is a
+  **bare, weakly wetting face**. An OH-terminated (hydrophilic) oxide face,
+  where water bonds strongly and h is higher, is not modelled.
+
+**Cell.** Atom types 1 = A, 2 = B, 3–4 = film (O/H or CH₃/CH₂). The gap
+is the solid–film LJ distance on each face plus the film thickness. Water
+sits on a lattice at liquid density (fill 1.00, ρ = 1.00 g/cm³ for 3, 6
+and 10 Å); decane chains lie flat (ρ 0.72–0.76 g/cm³). The deck minimises
+the as-built film before SHAKE switches on, then runs the usual relax /
+equilibrate / steady / production stages. The film's MSD is written to
+`gas_msd.dat`, so a frozen film shows up.
+
+**Smoke test (container, serial LAMMPS stable, 4.4–4.7 k atoms, short
+stages).** Both decks run to `OPENKAPITZA_DONE` with no error. The water
+film moves like a liquid (MSD ≈ 1.8 Å² per axis in 2 ps); decane is
+slower (0.4–0.6 Å²). Cost per step against a dry non-bonded cell of the
+same size: decane 1.0×, water 1.6–2× (Coulomb pairs out to 12 Å).
+LAMMPS warns "manybody potential with bonds… and special_bond
+exclusions": harmless here, since the Tersoff atoms carry no bonds.
+
+**Sweep (written, not run).** Same Si/Ge column and imposed-flux drive as
+the non-bonded sweep, so the dry LJ contacts there (lj1_p0, lj1_p1) are the
+reference: water 3, 6 and 10 Å with the gap held, water 6 Å under 1 GPa
+(confined, since the film cannot escape sideways in a periodic cell), and
+decane 6 Å. Expected cost on the M3 Pro: about 2× a dry case for water
+(3–6 h each), 1× for decane, so 15–25 h for the five.
+
+**What is not covered.** Dissociative adsorption and surface hydroxyls
+(needs ReaxFF or an MLIP, as S-8), capillary necks between asperities
+(a continuum effect for the gap model), and polar organics (flux residue).
