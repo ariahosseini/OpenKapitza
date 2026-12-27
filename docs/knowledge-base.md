@@ -5000,7 +5000,9 @@ therefore the annealed contact of §46 (43.7 ± 1.4 MW/m²K, HEX, 1 GPa); the
 dry sweep of §26 was unannealed and reads about 7 % low. Checked in LAMMPS
 on a 13–15 k atom cell (4 ps relaxation): built-in pairs stay 100 % on both
 faces (water held and at 1 GPa, decane), while bare faces under water had
-already gone from 0 to 17 % (Si) and 8 % (Ge).
+already gone from 0 to 17 % (Si) and 8 % (Ge). After equilibration the
+paired water cell sat 177 eV lower than the bare one, 4.7 eV/nm² of contact
+face: the heat §45 estimated (4.9), now not released during the run.
 
 **Smoke test (container, serial LAMMPS stable, 4.4–4.7 k atoms, short
 stages).** Both decks run to `OPENKAPITZA_DONE` with no error. The water

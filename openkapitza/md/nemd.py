@@ -580,9 +580,10 @@ compute         tmobile gmobile temp
 velocity        gmobile create {t_init:.2f} {seed} mom yes rot yes dist gaussian
 {pressure_block}
 {equil_fixes}
-thermo_modify   temp tmobile
 thermo          10000
 thermo_style    custom step temp pe etotal press
+# after thermo_style, which resets thermo_modify to its defaults
+thermo_modify   temp tmobile
 run             {equilibrate_steps}
 # Stage checkpoint (md/checkpoint.py): a run killed before production resumes
 # from here instead of repeating relaxation and equilibration.

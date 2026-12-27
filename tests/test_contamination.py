@@ -91,6 +91,17 @@ class Faces(unittest.TestCase):
             dimerize_face(pos, np.array([0]), 16.5, 5.5)
 
 
+class ThermoTemperature(unittest.TestCase):
+    def test_every_thermo_modify_follows_its_thermo_style(self):
+        """thermo_style resets thermo_modify: set before it, the log shows a
+        temperature averaged over the frozen walls too."""
+        kinds = [ln.split()[0] for ln in build_input_deck(base()).splitlines()
+                 if ln.startswith(("thermo_style", "thermo_modify", "run "))]
+        for i, k in enumerate(kinds):
+            if k == "thermo_modify":
+                self.assertEqual((kinds[i - 1], kinds[i + 1]), ("thermo_style", "run"))
+
+
 class Parameters(unittest.TestCase):
     def test_spce_neutral_and_published(self):
         self.assertAlmostEqual(SPCE["q_o"] + 2 * SPCE["q_h"], 0.0, places=12)
