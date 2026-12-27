@@ -38,15 +38,24 @@ from openkapitza.structure.interface import InterfaceSpec, build_interface  # no
 SI_A0_SIO_TERSOFF = 5.4321      # A, measured: measure_potential_elastic.py --set sio
 
 
-def nemd_spec(g: NEMDGeometry, production_ps: float = 500.0, steady_ps: float = 100.0) -> NEMDSpec:
-    """The read-in NEMD run for a Si/a-SiO2 cell built here (0.5 fs: light O)."""
+# The Munetoh glass gains energy at 0.5 fs (0.04 eV/ps in an 8.5k-atom cell, a
+# quarter of the flux there); at 0.25 fs it is conserved to 0.003 eV/ps (KB 58).
+TIMESTEP_FS = 0.25
+
+
+def nemd_spec(g: NEMDGeometry, production_ps: float = 500.0, steady_ps: float = 100.0,
+              timestep_fs: float = TIMESTEP_FS) -> NEMDSpec:
+    """The read-in NEMD run for a Si/a-SiO2 cell built here."""
+    def steps(ps: float) -> int:
+        return int(round(ps * 1000.0 / timestep_fs))
     return NEMDSpec(geometry=g, element_a="Si", element_b="SiO2",
                     lattice_a=SI_A0_SIO_TERSOFF * 1e-10, lattice_b=SI_A0_SIO_TERSOFF * 1e-10,
                     temperature=300.0, structure_mode="read_data", data_file="interface.data",
                     pair_style="tersoff", pair_file="SiO.tersoff",
                     coeff_args="SiO.tersoff Si Si O", mass_a=28.0855, mass_b=28.0855,
-                    timestep_fs=0.5, production_steps=int(production_ps * 2000),
-                    equilibrate_steps=200_000, steady_steps=int(steady_ps * 2000), relax_steps=100_000,
+                    timestep_fs=timestep_fs, production_steps=steps(production_ps),
+                    equilibrate_steps=steps(100.0), steady_steps=steps(steady_ps),
+                    relax_steps=steps(50.0),
                     profile_every=200, profile_frames=8,
                     types_a=(1,), types_b=(2, 3))     # crystal Si / glass Si + O
 

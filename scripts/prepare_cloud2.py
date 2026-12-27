@@ -48,6 +48,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(REPO), str(REPO / "scripts")]
 
+from build_si_sio2 import TIMESTEP_FS                               # noqa: E402
 from openkapitza.md.campaign import _atoms, _steps                   # noqa: E402
 from openkapitza.md.nemd import build_input_deck, validate_deck      # noqa: E402
 from openkapitza.schema import FlagSet                               # noqa: E402
@@ -139,7 +140,7 @@ def sio2_estimate() -> tuple[int, int, int]:
     glass = int(width * width * length * 0.0662)   # 2.2 g/cm^3 -> 0.0662 atoms/A^3
     si = int(width * width * length * 0.0500)
     quench = int((5700.0 / 1e12) * 1e12 * 2000) + 70_000 * 2   # 5.7 ns + melt/anneal at 0.5 fs
-    nemd = 100_000 + 200_000 + int(SIO2_STEADY_PS * 2000) + int(SIO2_PRODUCTION_PS * 2000)
+    nemd = int((50.0 + 100.0 + SIO2_STEADY_PS + SIO2_PRODUCTION_PS) * 1000 / TIMESTEP_FS)
     return glass + si, quench, nemd
 
 

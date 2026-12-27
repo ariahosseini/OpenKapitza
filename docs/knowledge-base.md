@@ -5030,6 +5030,24 @@ pressed Al joint touches oxide to oxide at every spot.
 `structure/oxide.py` builds that column, `scripts/prepare_oxide.py` writes
 the sweep.
 
+**ON HOLD (27 Dec 2026): do not run the sweep yet.** The charge solver and
+the pair style use different damping. `fix qeq/slater … coul/streitz` takes the
+element parameters from the pair style but not its Wolf α: it defaults to
+0.20 Å⁻¹ while the pair runs 0.31 (LAMMPS source, `fix_qeq_slater.cpp`; the
+shipped streitz example does the same). The charges therefore do not minimise
+the energy the forces come from, and with a solve only every 50 steps the
+cell loses energy: 42 eV/ps in a 1.3 k-atom NVE run, against an imposed flux
+of 0.15. Tried on that cell:
+- matched α (`alpha 0.31 dsf 2.0`, pair `dsf 0.31 2.0`), solve every step: O
+  charges run past −2 e (to −2.7), then atoms collapse and are lost;
+- every 10 steps: the same, sooner;
+- charges solved once, then frozen: stable, 300 K held for 2 ps. The total
+  energy still moves by ~1 eV, the same at 0.2 and 0.5 fs, because the pair
+  style adds a small constant pair force (`dwoself`) that its energy leaves
+  out; a finite-difference test puts it at 0.001 eV/Å.
+Next: a fixed-charge oxide, or another alumina potential, checked for energy
+conservation before any long run.
+
 **Potential.** Streitz–Mintmire (Phys. Rev. B 50, 11996, 1994): EAM plus
 variable-charge Coulomb, the charges set by charge equilibration
 (`fix qeq/slater`, QEQ package; Wolf sum, α = 0.31 Å⁻¹, 10 Å, since z is
@@ -5091,3 +5109,37 @@ the sweep is written but not run.
 - Measured target: Hopkins et al. 2010 put a native-oxide Al/Si boundary
   near 1.7–1.9 × 10⁻⁹ m²K/W. That is Al/oxide/Si, not this Al/Al cell, so
   it is an order-of-magnitude check only.
+
+## 58. Si/a-SiO₂ at 8 nm: first run, and a time step that made heat (27 Dec 2026)
+
+**First run** (Mac, 1e12 K/s glass, strong bonding, 8.5 k atoms, 0.5 fs,
+1 ns, 83 min): **1.42 ± 0.54 GW/m²K**, R = 0.70 × 10⁻⁹ m²K/W, inside Chen,
+Zhang & Li's strong class (0.83 ± 0.25). The bonding held through
+relaxation (16.0 → 16.1 Si–O bonds/nm², 119 %). Preliminary, for two
+reasons:
+
+- **Error.** The jump is 3 K, and frame-to-frame scatter gives 38 %.
+- **The reservoirs disagree by 31 %** (3.57 against 4.90 GW/m²). The cell
+  gave up 61 eV more to the cold side than it took from the hot side, in a
+  nearly straight line over 1 ns, at constant mean temperature.
+
+**Cause: the time step.** NVE from the relaxed cell at 300 K, total energy:
+
+| time step | drift |
+|---|---|
+| 1.0 fs | +1.0 eV/ps |
+| 0.5 fs | +0.03 to +0.06 eV/ps |
+| **0.25 fs** | none seen (< 0.003 eV/ps over 8 ps) |
+
+The 0.5 fs drift is the size of the reservoir mismatch (0.06 eV/ps, against a
+flux of 0.15–0.22). So the glass makes heat. The 13–15 % mismatch of the 4 nm
+cells (30 Oct) has the same cause in all likelihood. The bundled 4 nm decks
+keep 0.5 fs, the step they were run with.
+
+**Change.** `build_si_sio2.nemd_spec` now uses 0.25 fs.
+`scripts/prepare_sio2_long.py ROOT` rewrites the three built cells at 0.25 fs
+with 4 ns of production (about 9 h each on the Mac), as `sc/<case>/long`, no
+new quench. Four times the data should halve the error.
+
+**Checked for the same fault:** the water cell (SPC/E, SHAKE, 1 fs, 1 GPa)
+drifts 0.001 eV/ps, decane under 0.002, against an imposed 0.12: no change needed.
