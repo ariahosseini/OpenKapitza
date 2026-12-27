@@ -5045,7 +5045,7 @@ starts as random stoichiometric Al₂O₃ at 3.05 g/cm³. In the deck the
 overlaps are pushed apart with a soft repulsion, the charges are solved,
 and the oxide is melted (3000 K, 10 ps) and quenched (default 5×10¹³ K/s)
 with the metal held still. `contact="pressed"` melts the two skins apart
-behind a soft wall at the plane, then closes the gap to 2.2 Å (skin B
+on either side of a wall at the plane, then closes the gap to 2.2 Å (skin B
 moves the full distance, side B's metal is stretched linearly to zero at
 the cold reservoir, so the reservoir and wall stay put), and the piston
 load presses two solid oxides together.
@@ -5064,6 +5064,17 @@ is too short to fit once the oxide is excluded (6 bins; the measurement
 refuses it, as it should). Cost:
 0.1 s per step, about 26 µs per atom-step, roughly 20× a Tersoff cell.
 82 % of that is the pair term; charge solves every 50 steps add little.
+
+**The wall between the skins (fixed 27 Dec).** It was a `wall/region`
+harmonic of 1 eV/Å² reaching 1.5 Å, i.e. 2.25 eV at the plane. In the
+full-size 20 Å pressed deck the ions' attraction across the plane beat that
+at 3000 K; an atom crossed and LAMMPS stopped ("Particle outside surface of
+region"). The 1.2 nm smoke cell with a shorter melt had not shown it. It is
+now `fix indent` with K = 20 eV/Å³ on planes 1.5 Å either side: 22 eV at the
+plane, and an atom that does cross is pushed back instead of ending the run.
+Checked: a full 10 ps melt on a 1.3 k atom cell left the skins 6.6 Å apart
+with nothing across the plane, and the full-size 20 and 30 Å decks (melt and
+quench shortened) came out of the 1 GPa relaxation 2.3 and 3.0 Å apart.
 
 **Cost of the sweep** (three cases, 10–11 k atoms with 8 nm of metal to fit
 per side, about 1.6 M steps each at 0.5 fs): about 4 days serial per case, so about a day per case on the M3

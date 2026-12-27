@@ -151,6 +151,7 @@ MOLECULE, KSPACE, EXTRA-PAIR and QEQ packages: rebuild once with
 
 1. The S-C cells, which also build the glasses (one at a time):
    cd ~/Desktop/OpenKapitza/OpenKapitza
+   source .venv/bin/activate          (in every new Terminal window)
    nohup caffeinate -ims bash {root}/sc/build_sio2.sh $LMP > {root}/sc/build.log 2>&1 &
    It ends with a "registered:" line naming three sc/... jobs.
 2. When step 1 has finished (so only one job uses the CPU at a time), the job

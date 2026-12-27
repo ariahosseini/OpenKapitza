@@ -57,9 +57,14 @@ def main(argv=None) -> int:
     ap.add_argument("root", type=Path)
     ap.add_argument("--potentials", type=Path, required=True)
     ap.add_argument("--only", nargs="*")
+    ap.add_argument("--force", action="store_true", help="overwrite cases that have already run")
     a = ap.parse_args(argv)
     root = a.root.expanduser()
     out = root / "oxide"
+    ran = [n for n in CASES if (not a.only or n in a.only) and (out / n / "log.lammps").exists()]
+    if ran and not a.force:
+        raise SystemExit(f"already started: {', '.join(ran)}; --only the others, or --force "
+                         "to delete their output and write them again.")
     jobs = []
     for name, (ox, p, h) in CASES.items():
         if a.only and name not in a.only:

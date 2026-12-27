@@ -54,6 +54,7 @@ EAM_FILE = "AlO.eam.alloy"
 STREITZ_FILE = "AlO.streitz"
 ELEMENT_MAP = "Al Al Al O Al O"
 MIN_SEP = 1.6                     # A, at build time (the melt relaxes it)
+WALL_K, WALL_ANG = 20.0, 1.5       # eV/A^3; A from the plane where the separating wall starts
 CONTACT_ANG = 2.2                 # A, closest O-O across the plane after closing
 
 
@@ -129,12 +130,13 @@ def setup_block(spec, ox: OxideSpec) -> str:
     ]
     if ox.contact == "pressed":
         lines += [
-            "# A soft wall at the contact plane keeps the two skins apart until they",
-            "# are solid, so they meet as two oxides, not as one fused melt.",
-            f"region          below block INF INF INF INF INF {mid:.4f} units box",
-            f"region          above block INF INF INF INF {mid:.4f} INF units box",
-            "fix             sep_a gox_a wall/region below harmonic 1.0 1.0 1.5",
-            "fix             sep_b gox_b wall/region above harmonic 1.0 1.0 1.5",
+            "# A wall at the contact plane keeps the two skins apart until they are",
+            "# solid, so they meet as two oxides, not as one fused melt. fix indent",
+            "# pushes back however far an atom gets (22 eV at the plane itself). A",
+            "# weaker wall/region let the ions' attraction pull atoms through at",
+            "# 3000 K, which stops the run (KB 57).",
+            f"fix             sep_a gox_a indent {WALL_K:g} plane z {mid - WALL_ANG:.4f} hi units box",
+            f"fix             sep_b gox_b indent {WALL_K:g} plane z {mid + WALL_ANG:.4f} lo units box",
         ]
     lines += [
         "# The oxide starts as random points: push overlaps apart with a soft",

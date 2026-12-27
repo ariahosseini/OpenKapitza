@@ -90,11 +90,15 @@ class Deck(unittest.TestCase):
                                        "fix             qeq", "fix             melt",
                                        "fix             quench", "write_data      oxide_quenched")]
         self.assertEqual(i, sorted(i))
-        self.assertIn("wall/region below", deck)
+        # the wall between the skins pushes back at any depth and cannot stop the run
+        mid = s.geometry.interface_z * 1e10
+        self.assertIn(f"gox_a indent 20 plane z {mid - 1.5:.4f} hi units box", deck)
+        self.assertIn(f"gox_b indent 20 plane z {mid + 1.5:.4f} lo units box", deck)
+        self.assertNotRegex(deck, r"(?m)^fix .*wall/region")
         z_res = s.geometry.z_bulk_b_end * 1e10
         self.assertIn(f"ramp z ${{close_dz}} 0.0 z ${{close_lo}} {z_res:.4f}", deck)
         self.assertIn("group           gside_a type 1 3 4", deck)
-        self.assertNotIn("wall/region", build_input_deck(cell(contact="fused")[0]))
+        self.assertNotIn(" indent ", build_input_deck(cell(contact="fused")[0]))
 
     def test_quench_length_follows_rate(self):
         b = base_spec()
