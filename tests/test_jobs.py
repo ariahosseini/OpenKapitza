@@ -299,6 +299,26 @@ class TestSessionLoop(JobLoopBase):
         self.assertIn("Nothing was submitted", out)
         self.assertIn("np= takes", s.handle("submit lost local np=four"))
 
+    def test_queue_runs_in_the_order_given(self):
+        """Not in the manifest's order (27 Dec: the 64 nm run jumped the queue)."""
+        s = Session(lmp=self.lmp)
+        s.handle(f"jobs {self.root}")
+        book = JobBook.open(self.root)
+        first, *rest = list(book.entries)
+        order = [first, *reversed(rest)]
+        s.handle(f"submit {' '.join(order)} local slots=1")
+        book = JobBook.open(self.root)
+        queued = [e for e in book.entries.values() if e.status == "queued"]
+        queued.sort(key=lambda e: e.queued_at)
+        self.assertEqual([e.name for e in queued], order[1:])
+        started = []
+        book._launch = lambda e, *a, **k: (setattr(e, "status", "completed"),
+                                           started.append(e.name))[1]
+        book._local_busy = lambda: 0
+        book._start_queued()
+        self.assertEqual(started, order[1:])
+        s.handle("watch 0.1")
+
     def test_session_errors_are_friendly(self):
         s = Session()
         self.assertIn("prepare jobs", s.handle("jobs"))

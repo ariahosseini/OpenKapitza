@@ -154,6 +154,7 @@ class JobEntry:
     # events found by a poll nobody was reading (a finishing job's own refresh,
     # KB 39), kept until a reporting poll hands them on
     unreported: list[dict] = field(default_factory=list)
+    queued_at: float = 0.0    # orders jobs queued within the same minute
 
     def log(self, msg: str) -> None:
         self.history.append(f"{time.strftime('%Y-%m-%d %H:%M')} {msg}")
@@ -274,6 +275,7 @@ class JobBook:
                     and self._local_busy() > 0:
                 # a local job already takes every fast core: run one after another
                 e.status, e.backend, e.diagnosis = "queued", "local", None
+                e.queued_at = time.time()
                 e.log("queued (local, waiting for a free slot)")
                 events.append(Event(e.name, "queued",
                                     f"queued: runs when the {self._local_busy()} local job(s) "
@@ -311,7 +313,8 @@ class JobBook:
         """Start queued local jobs, in the order they were queued, while slots are free."""
         events = []
         queued = [e for e in self.entries.values() if e.status == "queued"]
-        queued.sort(key=lambda e: next((h for h in e.history if "queued" in h), ""))
+        queued.sort(key=lambda e: (next((h[:16] for h in reversed(e.history) if "queued" in h), ""),
+                                   e.queued_at))
         for e in queued:
             if self._local_busy() + self._units(e) > self.local_slots and self._local_busy() > 0:
                 break
