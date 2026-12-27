@@ -293,6 +293,11 @@ class TestSessionLoop(JobLoopBase):
                          "mpirun -np 4 --bind-to none")
         s.handle("watch 0.1")
         self.assertIn("slots= takes", s.handle("submit lost local slots=0"))
+        # a line pasted twice, or a typo, is answered, not a traceback
+        out = s.handle("submit lost local np=4 nice=10submit lost local np=4 nice=10")
+        self.assertIn("nice= takes a whole number", out)
+        self.assertIn("Nothing was submitted", out)
+        self.assertIn("np= takes", s.handle("submit lost local np=four"))
 
     def test_session_errors_are_friendly(self):
         s = Session()

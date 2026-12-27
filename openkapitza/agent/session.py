@@ -419,19 +419,26 @@ class Session:
     def _submit(self, words: list[str]) -> str:
         from .jobs import JobError
         backend, lmp, launcher, names, slots, nice = None, None, "", [], None, 0
+
+        def whole(w: str, least: int) -> int:
+            key, _, value = w.partition("=")
+            if not value.isascii() or not value.isdigit() or int(value) < least:
+                raise FieldError(f"{key}= takes a whole number >= {least}, got {value!r}. "
+                                 "Nothing was submitted; if the line was pasted twice, "
+                                 "enter it once.")
+            return int(value)
+
         for w in words:
             if w in ("local", "slurm"):
                 backend = w
             elif w.startswith("lmp="):
                 lmp = _path(w[4:])
             elif w.startswith("np="):
-                launcher = f"mpirun -np {int(w[3:])}"
+                launcher = f"mpirun -np {whole(w, 1)}"
             elif w.startswith("nice="):
-                nice = int(w[5:])
+                nice = whole(w, 0)
             elif w.startswith("slots="):
-                slots = int(w[6:])
-                if slots < 1:
-                    raise FieldError("slots= takes a whole number >= 1")
+                slots = whole(w, 1)
             else:
                 names.append(w)
         if nice:
