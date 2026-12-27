@@ -970,8 +970,14 @@ At 10¹³ K/s the glass has 80 % fourfold Si (14 % five-, 7 % threefold) and
 2.31 g/cm³; a further 100 ps at 2000 K and re-cooling gives 81 % and 2.35.
 A tenfold change in quench rate and an anneal near Tg barely move the
 defect fraction, which points at the potential rather than the protocol.
-Unconfirmed until a 10¹² K/s run. Every Si/SiO₂ h_K on this potential
-carries the defect content in its flags until then.
+**10¹² K/s glass (27 Dec 2026, Mac, 5.7 ns quench, 3.5 h):** 85 % fourfold
+Si (10.9 % five-, 3.9 % threefold), 2.257 g/cm³, r(Si–O) 1.65 Å; the 10¹³ K/s
+glass built beside it has 79 % (14.7 % five-, 6.5 % threefold), 2.268 g/cm³.
+Ten times slower buys 6 points, so the rate matters a little, but the 95 %
+target would need far slower quenches than MD reaches, if this potential
+reaches it at all. Both glasses fail two checks, fourfold Si and the
+Si–O length (1.61 ± 0.04 Å); density and angles pass. Every Si/SiO₂ h_K on
+this potential states the defect content.
 
 ### Interface bonding: an anneal can leave the interface weakly coupled
 
@@ -4982,6 +4988,19 @@ and 10 Å); decane chains lie flat (ρ 0.72–0.76 g/cm³). The deck minimises
 the as-built film before SHAKE switches on, then runs the usual relax /
 equilibrate / steady / production stages. The film's MSD is written to
 `gas_msd.dat`, so a frozen film shows up.
+
+**Faces start dimerised (added 27 Dec).** The first version put the film on
+bulk-terminated (100) faces. Those pair up over nanoseconds and release
+~5 eV/nm² as heat while h is measured (§45: +40 K/ns in a dry cell with no
+thermostat). In the full-size decks they were still 0–5 % paired after the
+shortened relaxation. The 700 K anneal of §45 would boil the film, so
+`dimerize_face` builds the (2×1) pairs into the start structure
+(`FilmSpec.dimerized`, default on). The dry reference for comparison is
+therefore the annealed contact of §46 (43.7 ± 1.4 MW/m²K, HEX, 1 GPa); the
+dry sweep of §26 was unannealed and reads about 7 % low. Checked in LAMMPS
+on a 13–15 k atom cell (4 ps relaxation): built-in pairs stay 100 % on both
+faces (water held and at 1 GPa, decane), while bare faces under water had
+already gone from 0 to 17 % (Si) and 8 % (Ge).
 
 **Smoke test (container, serial LAMMPS stable, 4.4–4.7 k atoms, short
 stages).** Both decks run to `OPENKAPITZA_DONE` with no error. The water

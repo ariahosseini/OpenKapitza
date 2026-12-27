@@ -28,7 +28,10 @@ Force fields (all published, none fitted here):
 - Solid-film LJ: UFF for the solid (as nonbonded.py), Lorentz-Berthelot
   mixing; H sees no LJ. Uncharged solid: no image charges. A hydrophilic
   (OH-terminated) oxide is NOT modelled: this is a non-reactive physisorbed
-  film on a bare, unreconstructed face.
+  film on a bare face. The two contact faces start (2x1) dimerised
+  (`dimerize_face`): bulk-terminated (100) faces pair up over nanoseconds and
+  release ~5 eV/nm^2 as heat while h is being measured (KB 45). The thermal
+  anneal used for dry contacts would boil the film, so the pairs are built in.
 
 Atom types: 1 = side A, 2 = side B, then the film (water: 3 = O, 4 = H;
 alkane: 3 = CH3, 4 = CH2).
@@ -66,6 +69,7 @@ class FilmSpec:
     coulomb: str = "dsf"             # "dsf" (EXTRA-PAIR) | "cut" (core)
     cutoff_ang: float = 12.0
     seed: int = 11
+    dimerized: bool = True           # contact faces start (2x1) reconstructed (KB 45, 56)
 
     @property
     def label(self) -> str:
@@ -296,6 +300,35 @@ def place_film(L: float, z0: float, z1: float, film: FilmSpec, max_tries: int = 
 # Cell
 # ---------------------------------------------------------------------------
 
+def dimerize_face(pos: np.ndarray, face: np.ndarray, L: float, a: float,
+                  bond: float = 2.45) -> np.ndarray:
+    """Pair the atoms of one (100) face into (2x1) dimer rows.
+
+    `face` indexes the outermost layer of `pos` (cubic cell a, periodic L x L).
+    Each atom moves toward its neighbour a/sqrt(2) away along the direction of
+    its dangling bonds, i.e. perpendicular to the plane of its two back bonds,
+    until the pair is `bond` apart; the deck's minimisation then finds the
+    dimer geometry of the potential. Needs an even number of cells per side."""
+    n = round(L / a)
+    if n % 2:
+        raise ValueError(f"(2x1) dimer rows need an even number of cells per side, got {n}")
+    first = pos[face[0]]
+    d = pos - first
+    d[:, :2] -= L * np.round(d[:, :2] / L)
+    r = np.sqrt((d ** 2).sum(axis=1))
+    back = d[(r > 0.1) & (r < 0.5 * a)]             # nearest neighbours: 0.433 a
+    if len(back) != 2:
+        raise ValueError(f"a (100) face atom has 2 back bonds, found {len(back)}")
+    b = back[0, :2] / np.linalg.norm(back[0, :2])
+    u = np.array([-b[1], b[0]])
+    step = a / math.sqrt(2)
+    out = pos.copy()
+    col = np.round((pos[face, :2] - first[:2]) @ u / step).astype(int)
+    shift = np.where(col % 2 == 0, 1.0, -1.0) * 0.5 * (step - bond)
+    out[face, :2] = (pos[face, :2] + shift[:, None] * u) % L
+    return out
+
+
 def contact_distance(el: str, kind: str) -> float:
     """Solid plane to the film's first atom centres: the solid-film LJ minimum."""
     eps, sig = UFF[el][1], UFF[el][0]
@@ -324,6 +357,9 @@ def build_data(spec, film: FilmSpec, headroom_ang: float = 5.0) -> tuple[str, di
     gap = da + film.thickness_ang + db
     lift = gap - (bot_b - top_a)
     pos[~is_a, 2] += lift
+    if film.dimerized:
+        for z_face in (top_a, bot_b + lift):
+            pos = dimerize_face(pos, np.where(np.abs(pos[:, 2] - z_face) < 0.1)[0], L, a)
     z0, z1 = top_a + da, top_a + da + film.thickness_ang
     P, T, Q, M, bonds, angles, dihs, target = place_film(L, z0, z1, film)
     n_solid = len(pos)
@@ -379,7 +415,8 @@ def make_spec(base, film: FilmSpec):
     s.extra = dict(base.extra, film={"kind": film.kind, "thickness_ang": film.thickness_ang,
                                      "chain_length": film.chain_length,
                                      "density_scale": film.density_scale,
-                                     "coulomb": film.coulomb})
+                                     "coulomb": film.coulomb,
+                                     "dimerized": film.dimerized})
     return s
 
 

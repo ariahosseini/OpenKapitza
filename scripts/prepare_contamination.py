@@ -18,6 +18,9 @@ Cases:
                          sideways in a periodic cell, so this is a confined film)
   decane6A_p0            TraPPE-UA n-decane film
 
+The solid faces start (2x1) dimerised (KB 45, 56). Cases that already have a
+log.lammps are not overwritten without --force.
+
 Water cells cost about 2x a dry cell per step (long-range Coulomb cut-off).
 """
 
@@ -58,9 +61,15 @@ def main(argv=None) -> int:
     ap.add_argument("--potentials", type=Path, required=True)
     ap.add_argument("--only", nargs="*", help="case names to write (default: all)")
     ap.add_argument("--coulomb", choices=("dsf", "cut"), default="dsf")
+    ap.add_argument("--force", action="store_true", help="overwrite cases that have already run")
     a = ap.parse_args(argv)
     root = a.root.expanduser()
     out = root / "contamination"
+    wanted = [n for n in cases() if not a.only or n in a.only]
+    ran = [n for n in wanted if (out / n / "log.lammps").exists()]
+    if ran and not a.force:
+        raise SystemExit(f"already started: {', '.join(ran)}; --only the others, or --force "
+                         "to delete their output and write them again.")
     jobs = []
     for name, (film, p) in cases().items():
         if a.only and name not in a.only:

@@ -13,8 +13,10 @@ import numpy as np
 from openkapitza.md.campaign import read_spec
 from openkapitza.md.nemd import build_input_deck, validate_deck
 from openkapitza.structure.contamination import (
-    SPCE, TRAPPE, FilmSpec, build_data, lj_table, make_spec, pair_block, place_film, write_job,
+    SPCE, TRAPPE, FilmSpec, build_data, dimerize_face, lj_table, make_spec, pair_block, place_film, write_job,
 )
+
+from openkapitza.structure.nonbonded import DIAMOND  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_nonbonded import base  # noqa: E402
@@ -41,6 +43,52 @@ def cell(kind, **kw):
     s = make_spec(base(), f)
     text, info = build_data(s, f)
     return s, f, sections(text), info, text
+
+
+class Faces(unittest.TestCase):
+    """The contact faces start (2x1) dimerised, so they do not rearrange and heat
+    the cell while h is measured (KB 45)."""
+
+    def _faces(self, **kw):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+        import check_faces
+        s = make_spec(base(), FilmSpec(**kw))
+        text, _ = build_data(s, FilmSpec(**kw))
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "relaxed.data"
+            p.write_text(text)
+            return check_faces.faces(p)
+
+    def test_both_contact_faces_fully_paired(self):
+        for kind in ("water", "alkane"):
+            f = self._faces(kind=kind)
+            self.assertEqual((f["a_contact"], f["b_contact"]), (1.0, 1.0))
+            self.assertEqual(f["a_wall_side"], 0.0)
+
+    def test_bare_faces_on_request(self):
+        f = self._faces(kind="water", dimerized=False)
+        self.assertEqual((f["a_contact"], f["b_contact"]), (0.0, 0.0))
+
+    def test_only_the_face_moves_and_every_atom_has_one_partner(self):
+        a, n = 5.5, 4
+        L = n * a
+        cells = np.array([[i, j, k] for i in range(n) for j in range(n) for k in range(2)], float)
+        pos = (cells[:, None, :] + DIAMOND[None, :, :]).reshape(-1, 3) * a
+        face = np.where(np.abs(pos[:, 2] - pos[:, 2].max()) < 0.1)[0]
+        new = dimerize_face(pos, face, L, a)
+        rest = np.setdiff1d(np.arange(len(pos)), face)
+        np.testing.assert_array_equal(new[rest], pos[rest])
+        d = new[face][:, None] - new[face][None]
+        d[..., :2] -= L * np.round(d[..., :2] / L)
+        r = np.sqrt((d ** 2).sum(-1))
+        np.fill_diagonal(r, np.inf)
+        np.testing.assert_allclose(r.min(axis=1), 2.45, atol=1e-6)
+        self.assertTrue(((r < 2.8).sum(axis=1) == 1).all())
+
+    def test_odd_cell_is_refused(self):
+        pos = np.zeros((4, 3))
+        with self.assertRaises(ValueError):
+            dimerize_face(pos, np.array([0]), 16.5, 5.5)
 
 
 class Parameters(unittest.TestCase):

@@ -30,11 +30,13 @@ def read_data(path: Path):
             box[p[2][0]] = float(p[1]) - float(p[0])
     i = next(k for k, ln in enumerate(lines) if ln.strip().startswith("Atoms"))
     rows = []
+    full = "full" in lines[i]            # id mol type q x y z, else id type x y z
+    t, c = (2, 4) if full else (1, 2)
     for ln in lines[i + 2:]:
         p = ln.split()
         if len(p) < 5:
             break
-        rows.append((int(p[1]), float(p[2]), float(p[3]), float(p[4])))
+        rows.append((int(p[t]), float(p[c]), float(p[c + 1]), float(p[c + 2])))
     a = np.array(rows)
     return a[:, 0].astype(int), a[:, 1:], box["x"], box["y"]
 
