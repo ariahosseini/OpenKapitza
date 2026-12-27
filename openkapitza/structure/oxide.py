@@ -6,15 +6,20 @@ oxide, and heat crosses metal -> oxide -> (contact) -> oxide -> metal at
 every spot. This module builds that column for the NEMD deck.
 
 Potential: Streitz-Mintmire (Phys. Rev. B 50, 11996, 1994): an EAM for
-Al-Al, Al-O, O-O plus variable-charge electrostatics (coul/streitz), the
-charges set by charge equilibration (fix qeq/slater, QEQ package). It is the
-one classical potential in LAMMPS made for Al and alumina together, so the
+Al-Al, Al-O, O-O plus electrostatics (coul/streitz). The charges are FIXED
+by default at the values charge equilibration gives alpha-alumina (Al +2.87,
+O -1.91, metal 0). Variable charges (charges="qeq": fix qeq/slater, QEQ
+package) conserve energy in the crystal but run away in the quenched oxide
+within a few ps and atoms are lost (KB 57). It is the one classical potential in LAMMPS made for Al and alumina together, so the
 metal, the oxide and the boundary between them all come from one fit.
-Electrostatics by the Wolf sum (alpha 0.31 / A, 12 A cut), as in the LAMMPS
+Electrostatics by the Wolf sum (alpha 0.31 / A, 10 A cut), as in the LAMMPS
 example, because z is non-periodic. Files AlO.eam.alloy and AlO.streitz ship
 with LAMMPS (potentials/).
 
 Known limits, stated rather than hidden:
+- Fixed charges make alumina too stiff: C33 740 GPa against 480 with variable
+  charges and 498 measured, so sound ~20 % too fast along c. Treat the oxide's
+  R as an estimate. Fixed charges also leave out the metal's image charge.
 - The 1994 SM fit gives amorphous alumina near 3.0-3.2 g/cm^3 and a
   reasonable alpha-Al2O3; the Al-oxide boundary energy is fitted to bulk
   phases only.
@@ -55,6 +60,8 @@ STREITZ_FILE = "AlO.streitz"
 ELEMENT_MAP = "Al Al Al O Al O"
 MIN_SEP = 1.6                     # A, at build time (the melt relaxes it)
 WALL_K, WALL_ANG = 20.0, 1.5       # eV/A^3; A from the plane where the separating wall starts
+WOLF_ALPHA = 0.31                 # 1/A, for the pair style AND the charge solver
+Q_AL, Q_O = 2.87, -2.87 * 2 / 3   # e, QEq charges in alpha-alumina with this set (KB 57)
 CONTACT_ANG = 2.2                 # A, closest O-O across the plane after closing
 
 
@@ -67,7 +74,8 @@ class OxideSpec:
     melt_K: float = 3000.0
     melt_ps: float = 10.0
     quench_K_per_s: float = 5e13
-    qeq_every: int = 50               # steps between charge equilibrations
+    charges: str = "fixed"            # "fixed" | "qeq" (runs away in the glass, KB 57)
+    qeq_every: int = 1                # steps between charge solves: 1, or the cell loses heat
     coul_cut_ang: float = 10.0        # Wolf cut-off (erfc(0.31*10) ~ 1e-5)
     seed: int = 23
 
@@ -102,13 +110,15 @@ def base_spec(length_nm: float = 8.0, cross_nm: float = 2.43, **kw):
 
 def pair_block(spec, ox: OxideSpec) -> str:
     return (
-        f"pair_style      hybrid/overlay coul/streitz {ox.coul_cut_ang:g} wolf 0.31 eam/alloy\n"
+        f"pair_style      hybrid/overlay coul/streitz {ox.coul_cut_ang:g} wolf {WOLF_ALPHA:g} eam/alloy\n"
         f"pair_coeff      * * coul/streitz {STREITZ_FILE} {ELEMENT_MAP}\n"
         f"pair_coeff      * * eam/alloy {EAM_FILE} {ELEMENT_MAP}\n")
 
 
 def setup_block(spec, ox: OxideSpec) -> str:
     """Charge equilibration, then melt and quench the oxide with the metal held."""
+    if ox.charges not in ("fixed", "qeq"):
+        raise ValueError(f"charges must be 'fixed' or 'qeq', got {ox.charges!r}")
     dt_ps = spec.timestep_fs * 1e-3
     melt = max(1, int(round(ox.melt_ps / dt_ps)))
     quench = max(1, int(round(ox.quench_ps / dt_ps)))
@@ -150,9 +160,13 @@ def setup_block(spec, ox: OxideSpec) -> str:
         "unfix           push",
         "unfix           push_nve",
         pair_block(spec, ox).rstrip("\n"),
-        "# Charges follow the structure (QEQ package), every few steps: a solve",
-        "# per step costs ~15 % more and the charges barely move at 300 K.",
-        f"fix             qeq all qeq/slater {ox.qeq_every} {ox.coul_cut_ang:g} 1.0e-6 200 coul/streitz",
+        "# The oxide is made with fixed charges (the values QEq gives crystalline",
+        "# alumina; metal neutral): in a 3000 K melt the variable charges run away.",
+        "group           goxal type 3 5",
+        "group           goxo type 4 6",
+        f"set             group goxal charge {Q_AL:.6f}",
+        f"set             group goxo charge {Q_O:.6f}",
+        "set             group gmetal charge 0.0",
         "minimize        1.0e-4 1.0e-6 1000 10000",
         "reset_timestep  0",
         "# ---- make the native oxide: melt and quench it on the still metal ----",
@@ -187,6 +201,14 @@ def setup_block(spec, ox: OxideSpec) -> str:
             "variable        close_lo equal $(bound(gox_b,zmin))",
             "print           \"OPENKAPITZA_OXIDE_CLOSE dz ${close_dz}\"",
             f"displace_atoms  gside_b_all ramp z ${{close_dz}} 0.0 z ${{close_lo}} {z_cold:.4f} units box",
+        ]
+    if ox.charges == "qeq":
+        lines += [
+            "# From here the charges follow the structure (QEQ package). The solver needs",
+            "# the pair style's own damping (its default is 0.20) and a solve every step;",
+            "# otherwise energy is not conserved and the cell cools or heats (KB 57).",
+            f"fix             qeq all qeq/slater {ox.qeq_every} {ox.coul_cut_ang:g} 1.0e-6 200 "
+            f"coul/streitz alpha {WOLF_ALPHA:g} wolf",
         ]
     lines += [
         "unfix           hold",
@@ -297,7 +319,7 @@ def make_spec(base, ox: OxideSpec):
     s.extra = dict(base.extra, oxide={"thickness_ang": ox.thickness_ang, "contact": ox.contact,
                                       "density_g_cm3": ox.density_g_cm3,
                                       "quench_K_per_s": ox.quench_K_per_s,
-                                      "qeq_every": ox.qeq_every})
+                                      "charges": ox.charges, "qeq_every": ox.qeq_every})
     return s
 
 

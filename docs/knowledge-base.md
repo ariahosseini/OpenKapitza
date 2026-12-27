@@ -5030,27 +5030,36 @@ pressed Al joint touches oxide to oxide at every spot.
 `structure/oxide.py` builds that column, `scripts/prepare_oxide.py` writes
 the sweep.
 
-**ON HOLD (27 Dec 2026): do not run the sweep yet.** The charge solver and
-the pair style use different damping. `fix qeq/slater … coul/streitz` takes the
-element parameters from the pair style but not its Wolf α: it defaults to
-0.20 Å⁻¹ while the pair runs 0.31 (LAMMPS source, `fix_qeq_slater.cpp`; the
-shipped streitz example does the same). The charges therefore do not minimise
-the energy the forces come from, and with a solve only every 50 steps the
-cell loses energy: 42 eV/ps in a 1.3 k-atom NVE run, against an imposed flux
-of 0.15. Tried on that cell:
-- matched α (`alpha 0.31 dsf 2.0`, pair `dsf 0.31 2.0`), solve every step: O
-  charges run past −2 e (to −2.7), then atoms collapse and are lost;
-- every 10 steps: the same, sooner;
-- charges solved once, then frozen: stable, 300 K held for 2 ps. The total
-  energy still moves by ~1 eV, the same at 0.2 and 0.5 fs, because the pair
-  style adds a small constant pair force (`dwoself`) that its energy leaves
-  out; a finite-difference test puts it at 0.001 eV/Å.
-Next: a fixed-charge oxide, or another alumina potential, checked for energy
-conservation before any long run.
+**Charges (rebuilt 27 Dec 2026).** The first decks solved the charges every
+50 steps with the solver's default damping. Both were wrong, and neither
+shows in a run that merely ends cleanly. Checked by NVE total energy:
+
+- *Damping.* `fix qeq/slater … coul/streitz` takes the element parameters from
+  the pair style but not its Wolf α: it uses 0.20 Å⁻¹ unless told, while the
+  pair runs 0.31 (LAMMPS source; its shipped streitz example leaves it out
+  too). α-alumina, 1.8 k atoms: mismatched, the energy rises ~40 eV/ps;
+  matched (`alpha 0.31 wolf`), the drift is 0.05 eV/ps.
+- *Interval.* Matched, a solve every 5 steps still loses ~200 eV/ps, every 10
+  more. It has to be every step.
+- With both right the crystal is good: 4.01 g/cm³ (measured 3.99), charges
+  +2.87 / −1.92 e, C33 ≈ 480 GPa (measured 498).
+- *The quenched oxide is still unstable.* Next to the metal the charges run
+  away within 1–2 ps (mean O −1.98 → −2.32 e, single O to −3.9), atoms collapse
+  and are lost, also when the glass was made with fixed charges first. A
+  charge-bounded form exists in LAMMPS (`coul/ctip`), but with a different
+  short-range form and no Al–O set.
+
+**So the oxide now runs with fixed charges** (`OxideSpec.charges="fixed"`):
+Al +2.87, O −1.91, metal 0, neutral by construction. Quenched cell, 1.3 k
+atoms: stable, and the energy holds to 0.1 eV/ps. Part of that is
+bookkeeping: the pair style adds a constant pair force (`dwoself`) that its
+energy leaves out. The price is stiffness: C33 740 GPa, 50 % too high, so
+sound along c is ~20 % too fast. **An oxide R from this model is an estimate**,
+to be quoted beside the measured 1.7–1.9 × 10⁻⁹ m²K/W of a native-oxide Al/Si
+boundary, not instead of it.
 
 **Potential.** Streitz–Mintmire (Phys. Rev. B 50, 11996, 1994): EAM plus
-variable-charge Coulomb, the charges set by charge equilibration
-(`fix qeq/slater`, QEQ package; Wolf sum, α = 0.31 Å⁻¹, 10 Å, since z is
+Coulomb with the charges above (Wolf sum, α = 0.31 Å⁻¹, 10 Å, since z is
 non-periodic). It is the one classical potential shipped with LAMMPS that
 was fitted to Al and alumina together, so metal, oxide and the boundary
 come from one fit. Files `AlO.eam.alloy` and `AlO.streitz` come with
@@ -5072,7 +5081,8 @@ cold-welded spot, the upper bound. The bulk fits stop at the metal
 (`NEMDSpec.interface_film_ang`, used by `md/measure.py`), so the measured R
 covers both skins, the contact and both metal/oxide boundaries.
 
-**Smoke test** (container, serial, 3.9 k atoms, 1.2 nm skins, 1000–2000
+**Smoke test of the first version, with the wrong charges** (container, serial,
+3.9 k atoms, 1.2 nm skins, 1000–2000
 steps per stage). All stages ran without error. After the quench the oxide
 charges were +2.25 / −2.02 e (Al / O), the metal ±0.09 e. The oxide had
 mixed about 4 Å into the first metal layers, and the skins had shrunk

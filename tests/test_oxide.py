@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -83,11 +84,17 @@ class Deck(unittest.TestCase):
         self.assertIn("atom_style      charge", deck)
         self.assertIn("timestep        0.000500", deck)
         self.assertIn("coul/streitz AlO.streitz Al Al Al O Al O", deck)
-        self.assertIn("qeq/slater 50 10", deck)
-        # soft push, then SM, then the charge solve, then the melt
+        self.assertIn("coul/streitz 10 wolf 0.31 eam/alloy", deck)
+        self.assertNotIn("qeq/slater", deck)          # fixed charges (KB 57)
+        # neutral oxide while it is melted with fixed charges
+        q = {n: float(re.search(rf"group {n} charge (\S+)", deck).group(1))
+             for n in ("goxal", "goxo", "gmetal")}
+        self.assertAlmostEqual(2 * q["goxal"] + 3 * q["goxo"], 0.0, places=4)
+        self.assertEqual(q["gmetal"], 0.0)
+        # soft push, then SM, then the charges, then melt and quench
         k = deck.index("pair_style      soft")
         i = [deck.index(x, k) for x in ("pair_style      soft", "pair_style      hybrid/overlay",
-                                       "fix             qeq", "fix             melt",
+                                       "set             group goxal", "fix             melt",
                                        "fix             quench", "write_data      oxide_quenched")]
         self.assertEqual(i, sorted(i))
         # the wall between the skins pushes back at any depth and cannot stop the run
@@ -99,6 +106,14 @@ class Deck(unittest.TestCase):
         self.assertIn(f"ramp z ${{close_dz}} 0.0 z ${{close_lo}} {z_res:.4f}", deck)
         self.assertIn("group           gside_a type 1 3 4", deck)
         self.assertNotIn(" indent ", build_input_deck(cell(contact="fused")[0]))
+
+    def test_variable_charges_use_the_pair_styles_damping_every_step(self):
+        """Any other setting loses or gains energy (KB 57)."""
+        deck = build_input_deck(cell(charges="qeq")[0])
+        self.assertIn("qeq/slater 1 10 1.0e-6 200 coul/streitz alpha 0.31 wolf", deck)
+        self.assertLess(deck.index("unfix           quench"), deck.index("fix             qeq"))
+        with self.assertRaises(ValueError):
+            build_input_deck(cell(charges="guess")[0])
 
     def test_quench_length_follows_rate(self):
         b = base_spec()
