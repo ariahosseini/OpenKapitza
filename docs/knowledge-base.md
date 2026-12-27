@@ -5051,9 +5051,16 @@ shows in a run that merely ends cleanly. Checked by NVE total energy:
 
 **So the oxide now runs with fixed charges** (`OxideSpec.charges="fixed"`):
 Al +2.87, O −1.91, metal 0, neutral by construction. Quenched cell, 1.3 k
-atoms: stable, and the energy holds to 0.1 eV/ps. Part of that is
-bookkeeping: the pair style adds a constant pair force (`dwoself`) that its
-energy leaves out. The price is stiffness: C33 740 GPa, 50 % too high, so
+atoms, NVE for 4 ps: stable. The printed total energy wanders by up to 0.5 eV,
+at any time step, and that is bookkeeping, not heat. The Al–Al pair energy in
+`AlO.eam.alloy` ends at 3.7 × 10⁻⁴ eV instead of zero at the 8.41 Å cutoff, so
+the energy steps each time a metal pair crosses it, while the forces do not.
+Counting those pairs explains the wander to 0.006 eV, which leaves
+under 0.002 eV/ps (about 0.01 eV/ps in a full 10 k-atom deck, against an
+imposed 0.15). **To check an oxide run for heating, correct for the pair count
+or compare the hot and cold fluxes; do not read etotal directly.** The three
+full-size decks (pressed 2 × 2 nm and 2 × 3 nm, fused) ran start to end with
+short stages. The price is stiffness: C33 740 GPa, 50 % too high, so
 sound along c is ~20 % too fast. **An oxide R from this model is an estimate**,
 to be quoted beside the measured 1.7–1.9 × 10⁻⁹ m²K/W of a native-oxide Al/Si
 boundary, not instead of it.
