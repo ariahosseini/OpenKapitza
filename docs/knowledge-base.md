@@ -5204,3 +5204,36 @@ against 1/L gives 562 ± 26 for infinite length from all four points and
 597 ± 36 without the 8 nm cell: **low confidence**, the 128 nm run (S-B) is
 what would settle it. None of this closes the 2× gap to the measured 236–244
 (§50).
+
+## 60. The Pzz a deck printed was wrong: stress locked in the frozen walls (28 Dec 2026)
+
+**Symptom.** The water cell `water3A_p0`, relaxed at zero load, reported +0.30
+GPa over the piston stage and +0.21 GPa through production.
+
+**Cause.** LAMMPS's `pzz` is the virial of every atom in the box, the frozen
+walls included. The top wall is rigid Ge at the Si in-plane spacing and the as-built
+height, so it carries about 5 GPa of its own. No force on the piston feels
+that, but the average does. Split by group on the relaxed water cell: bottom
+wall −1,543 bar, top wall +4,579, sum **+3,035**; the piston stage had printed
+**+3,035**. The mobile cell itself was at zero, as asked. The offset scales as
+wall over column: 0.3 GPa at 21 nm, hidden (0.01 GPa) in the 128 nm column.
+
+**What it did not affect.** The dynamics: the piston works on forces, so every
+load applied so far was the load asked for, and no h_K changes. Only the
+printed Pzz, and the flags that read it (NEMD_RELAX_UNSETTLED above 0.2 GPa,
+the production stress check), were off.
+
+**Real state of that cell.** 0.21 − 0.30 = −0.09 GPa in production, a slight
+tension; four 8 ps runs from the relaxed cell give −0.05 and −0.14 GPa on the
+two walls. Freezing a breathing cell at its mean height is good to about 0.1 GPa.
+
+**Change.** Decks with a piston now print Pzz from the force on the frozen
+walls over the area. Checked on 6 nm Si/Ge cells: the piston
+stage reads 0.99 GPa under 1 GPa and −0.01 at zero load. In production, once
+the wall is frozen, both cells sit 0.16–0.20 GPa lower than the load: at 6 nm
+that is 0.05 Å of wall height, so it shrinks as the column grows.
+
+**Decks already queued on the Mac** (contamination, Si/SiO₂ long, oxide) print
+the old value. Correct them with the wall virial of `relaxed.data` before
+reading a stress flag. The strained-wall origin also applies to old Pzz
+readings in §16–§17.

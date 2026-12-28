@@ -637,10 +637,10 @@ file reservoir_energy.dat screen no title "# time[ps] E_hot[eV] E_cold[eV]"
 # volume, and with relax_z the box includes empty headroom above the wall, so
 # raw pxx/pyy/pzz read low by slab/box (6 % on a 21 nm Si/Ge cell). The
 # health check prefers these columns.
-variable        slabf equal lz/(bound(all,zmax)-bound(all,zmin))
+{szz_note}variable        slabf equal lz/(bound(all,zmax)-bound(all,zmin))
 variable        sxx equal pxx*v_slabf
 variable        syy equal pyy*v_slabf
-variable        szz equal pzz*v_slabf
+variable        szz equal {szz}
 thermo_style    custom step temp press pxx pyy pzz {reservoir_thermo} v_sxx v_syy v_szz
 thermo_modify   temp tmobile
 {checkpoint_on}run             {production_steps}
@@ -852,6 +852,13 @@ print           "OPENKAPITZA_BOX lx $(lx:%.6f) ly $(ly:%.6f)"
 # stops when the net force on it vanishes. Viscous damping kills the
 # oscillation (time constant {damp_ps} ps). Defined in this order on purpose:
 # setforce runs first, aveforce averages what it leaves.
+# (production) Pzz from the forces on the two frozen walls, their mean.
+SZZ_NOTE = """\
+# Pzz comes from the forces on the two frozen walls, not the virial, which
+# also counts the stress locked inside those walls (KB 60).
+"""
+SZZ_FROM_WALLS = "0.5*(f_freeze_hi[3]-f_freeze_lo[3])/(lx*ly)*1602176.6"
+
 PISTON_ON = """\
 unfix           freeze
 fix             freeze_lo gwall_lo setforce 0.0 0.0 0.0
@@ -865,8 +872,11 @@ variable        zwall equal bound(gwall_hi,zmin)
 # oscillation leaves it -- the latter left up to +/-0.3 GPa in the first test.
 fix             zav all ave/time 10 {nrep} {relax_steps} v_zwall
 # Mean Pzz over the same window, printed below so the measurement can judge
-# whether the column had settled (NEMD_RELAX_UNSETTLED).
-variable        pzzv equal pzz
+# whether the column had settled (NEMD_RELAX_UNSETTLED). Read as the force on
+# the frozen bottom wall over the area, in bar (compression positive): the
+# virial `pzz` also counts the stress locked inside the frozen walls, which
+# shifted a 21 nm water cell by +0.30 GPa at zero load (KB 60).
+variable        pzzv equal -f_freeze_lo[3]/(lx*ly)*1602176.6
 fix             pzzav all ave/time 10 {nrep} {relax_steps} v_pzzv
 thermo_style    custom step temp press pxx pyy pzz lx ly v_zwall
 """
@@ -880,7 +890,7 @@ PISTON_OFF = """\
 variable        wfix_dz equal $(f_zav-v_zwall)
 variable        wfix_lo equal $(bound(gwall_lo,zmax))
 variable        wfix_hi equal $(bound(gwall_hi,zmin))
-print           "OPENKAPITZA_WALLFIX dz ${{wfix_dz}} pzz_mean_bar $(f_pzzav:%.2f)"
+print           "OPENKAPITZA_WALLFIX dz ${{wfix_dz}} pzz_mean_bar $(f_pzzav:%.2f) from wall"
 displace_atoms  gmobile ramp z 0.0 ${{wfix_dz}} z ${{wfix_lo}} ${{wfix_hi}} units box
 displace_atoms  gwall_hi move 0.0 0.0 ${{wfix_dz}} units box
 unfix           pzzav
@@ -1385,6 +1395,8 @@ def _build_input_deck_raw(spec: NEMDSpec) -> str:
 
     return DECK.format(
         checkpoint_on=checkpoint_on,
+        szz_note=SZZ_NOTE if spec.relax_structure and spec.relax_z else "",
+        szz=(SZZ_FROM_WALLS if spec.relax_structure and spec.relax_z else "pzz*v_slabf"),
         reservoir_fixes=res_fixes,
         equil_fixes=eq_fixes,
         equil_unfix=eq_unfix,
@@ -1916,7 +1928,7 @@ def parse_relax_settle(path: Path | str) -> dict[str, float] | None:
     the echoed `displace_atoms gwall_hi move 0.0 0.0 <dz>` line.
     """
     import re
-    new = re.compile(r"^OPENKAPITZA_WALLFIX dz (\S+) pzz_mean_bar (\S+)")
+    new = re.compile(r"^OPENKAPITZA_WALLFIX dz (\S+) pzz_mean_bar (\S+)( from wall)?")
     old = re.compile(r"^displace_atoms\s+gwall_hi\s+move\s+0\.0\s+0\.0\s+(-?[\d.eE+-]+)\s+units")
     found = None
     try:
@@ -1925,7 +1937,8 @@ def parse_relax_settle(path: Path | str) -> dict[str, float] | None:
                 t = line.strip()
                 m = new.match(t)
                 if m:
-                    return {"dz": float(m.group(1)), "pzz_mean_bar": float(m.group(2))}
+                    return {"dz": float(m.group(1)), "pzz_mean_bar": float(m.group(2)),
+                            **({"pzz_from_wall": 1.0} if m.group(3) else {})}
                 m = old.match(t)
                 if m and found is None:
                     try:

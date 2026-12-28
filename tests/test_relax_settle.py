@@ -60,6 +60,13 @@ class TestDeck(unittest.TestCase):
         self.assertLess(d.index("displace_atoms  gmobile"), d.index("displace_atoms  gwall_hi"))
         self.assertEqual(validate_deck(d), [])
 
+    def test_pzz_is_read_from_the_walls_not_the_virial(self):
+        """The virial counts the stress locked in the frozen walls (KB 60)."""
+        d = build_input_deck(sige(16))
+        self.assertIn("variable        pzzv equal -f_freeze_lo[3]/(lx*ly)", d)
+        self.assertIn("variable        szz equal 0.5*(f_freeze_hi[3]-f_freeze_lo[3])/(lx*ly)", d)
+        self.assertNotIn("f_freeze_lo", build_input_deck(sige(16, relax_z=False)))
+
     def test_strain_mode_reaverages_pzz_over_the_load_stage(self):
         d = build_input_deck(sige(16, spot_pressure_GPa=2.0, spot_pressure_mode="strain"))
         load = d[d.index("uniaxial-strain load"):d.index("OPENKAPITZA_LOADED")]
@@ -102,6 +109,11 @@ class TestGuard(unittest.TestCase):
         self.assertIn("+1.882 GPa", msgs[0])
         _, codes, _ = self.check(NEW_LOG.format(dz=-0.03, pzz=120.0))
         self.assertEqual(codes, [])
+
+    def test_wall_pzz_is_not_rescaled_to_the_slab(self):
+        r, codes, _ = self.check("OPENKAPITZA_WALLFIX dz 0.02 pzz_mean_bar 150.00 from wall\n")
+        self.assertEqual((r["pzz_mean_bar"], codes), (150.0, []))
+        self.assertNotIn("slab_factor", r)
 
     def test_pzz_is_judged_about_the_applied_load(self):
         loaded = sige(16, spot_pressure_GPa=2.0, spot_pressure_mode="stress")
