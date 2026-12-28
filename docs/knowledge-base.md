@@ -4557,8 +4557,8 @@ rougher or more intermixed than the abrupt MD one, not the cell construction.
 **Length trend (Tersoff Si/Ge):** 483 (16 nm), 518 (32 nm), 593 ± 30 (64 nm).
 It is still rising with length, the opposite of converging toward the measurement.
 The 64 nm value carries NEMD_RELAX_UNSETTLED (the piston wall moved −0.82 Å
-after the relaxation), so it is low confidence, but the trend direction is not
-in doubt.
+after the relaxation), so it is low confidence. (28 Dec: a second seed gives
+547 ± 15; the mean is 570 ± 25 and the rise is 2.6σ, see §59.)
 
 ## 51. Temperature dependence of Tersoff Si/Ge, 300–400 K (S-11, 25 Dec 2026)
 
@@ -5160,3 +5160,47 @@ new quench. Four times the data should halve the error.
 
 **Checked for the same fault:** the water cell (SPC/E, SHAKE, 1 fs, 1 GPa)
 drifts 0.001 eV/ps, decane under 0.002, against an imposed 0.12: no change needed.
+
+## 59. Si/Ge: second 64 nm run, and what 2 ns at 16 nm says about every 500 ps run (28 Dec 2026)
+
+Ran on Aria's Mac overnight 27–28 Dec (4 ranks). Tersoff, 300 K, ΔT 40 K.
+
+| Run | h_K (MW/m²K) | Notes |
+|---|---|---|
+| `sb/r07b_64nm`, 64 nm per side, seed 2, relaxation 2× longer | **547 ± 15** | hot and cold flux agree to 4 %; the relax warning of the first run is gone |
+| `r07_rerun`, same length, seed 1 (§50) | 593 ± 30 | relax unsettled |
+| **64 nm, mean of the two** | **570 ± 25** | they differ by 46 |
+| `sd/r00_equil`, 16 nm, 2 ns in 40 frames | 501 ± 16; **489 ± 18 without the first 100 ps** | the best 16 nm value; §17's 483 ± 20 agrees |
+
+**Equilibration time (P1-12).** The 16 nm run went into production only 20 ps
+after the reservoirs came on, on purpose. The jump rises to its plateau of
+22.8 ± 0.5 K with a time constant of **48 ± 13 ps**; from the third 50 ps
+frame on it is flat. So 100 ps steady, the old placeholder, costs about 1 %
+of h in a 500 ps average, and 200 ps (four time constants) removes it.
+`plan_campaign.py` now uses 200 ps for the base cell. Longer cells need more
+(the first 64 nm run showed 100 ps to be too short there, §17);
+keep ≥ 400 ps at 64 nm. The power-based test of `find_equilibration_time.py`
+cannot settle it: it stays unresolved over all 2 ns.
+
+**A 500 ps run is less certain than its error bar.** After the transient, the
+jump of the 2 ns run wanders slowly between 17 and 29 K. Averaged over any
+500 ps of it, h runs from **451 to 555**, a spread of ±34 (7 %). The block
+errors quoted for 500 ps runs (15–30) come from inside one window and miss
+that. Two consequences:
+
+- **Read every single 500 ps Si/Ge value as ±35 or more**, whatever its block
+  error says. Two seeds, or 2 ns, are the way to do better.
+- **The jump-trend test cries wolf on 8 short frames.** In a stationary
+  stretch of the 2 ns run, eight 50 ps frames show a trend of ±19 % (1σ) by
+  chance. The 64 nm run's NEMD_UNEQUILIBRATED flag (−15 ± 4 %, a falling jump,
+  where a missing steady state would make it rise) is inside that. It is
+  reported, not trusted.
+
+**Length axis, with honest errors:** 499 ± 35 (8 nm), 489 ± 18 (16), 518 ± 35
+(32), 570 ± 25 (64). The rise from 16 to 64 nm is 81 ± 31, 2.6σ. A length-free
+constant fits with χ² = 7.4 for 3 degrees of freedom (p ≈ 0.06). So h
+**probably** rises with length; §50's "not in doubt" was too strong. 1/h
+against 1/L gives 562 ± 26 for infinite length from all four points and
+597 ± 36 without the 8 nm cell: **low confidence**, the 128 nm run (S-B) is
+what would settle it. None of this closes the 2× gap to the measured 236–244
+(§50).
