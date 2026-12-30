@@ -39,11 +39,14 @@ sys.path[:0] = [str(REPO), str(REPO / "scripts")]
 from openkapitza.structure.contamination import FilmSpec, write_job   # noqa: E402
 from prepare_nonbonded import JUMP_K, base, total_steps               # noqa: E402
 
-# h guesses (MW/m^2K): two solid-liquid interfaces in series with the film;
-# Si/water Kapitza conductance is ~100-200 MW/m^2K per face for a wetting
-# face and below 100 for a weakly wetting one. The measured h does not use it.
-H_GUESS = {"water": 50.0, "alkane": 35.0}
+# h guesses (MW/m^2K), measured 27-29 Dec 2026 (KB 61): 14-15 for every film at
+# zero load, 43 for water at 1 GPa. They set the flux and the starting split; a
+# guess three times too high left the zero-load jumps still rising after 1 ns.
+H_ZERO_LOAD, H_LOADED = 15.0, 43.0
 
+
+def h_guess(pressure_GPa) -> float:
+    return H_LOADED if pressure_GPa else H_ZERO_LOAD
 
 def cases():
     out = {}
@@ -77,8 +80,8 @@ def main(argv=None) -> int:
         film.coulomb = a.coulomb
         spec = copy.deepcopy(base())
         spec.spot_pressure_GPa = p
-        h_guess = H_GUESS[film.kind]
-        spec.imposed_flux = h_guess * 1e6 * JUMP_K
+        h = h_guess(p)
+        spec.imposed_flux = h * 1e6 * JUMP_K
         spec.presplit_K = JUMP_K
         wd = out / name
         if wd.exists():
@@ -87,10 +90,10 @@ def main(argv=None) -> int:
         info = write_job(wd, spec, film, a.potentials.expanduser())
         jobs.append({"name": f"contamination/{name}", "atoms": int(info["atoms"]),
                      "steps": total_steps(spec), "flux_mode": spec.flux_mode,
-                     "imposed_flux_W_m2": spec.imposed_flux, "h_guess_MW": h_guess,
+                     "imposed_flux_W_m2": spec.imposed_flux, "h_guess_MW": h,
                      "film": info["label"]})
         print(f"{name:14} {info['atoms']:7,} atoms  {info['molecules']:4} molecules  "
-              f"q = {spec.imposed_flux:.3g} W/m^2 (h guess {h_guess:.0f} MW/m^2K)")
+              f"q = {spec.imposed_flux:.3g} W/m^2 (h guess {h:.0f} MW/m^2K)")
     man = root / "manifest.json"
     data = json.loads(man.read_text()) if man.is_file() else {"jobs": []}
     names = {j["name"] for j in jobs}

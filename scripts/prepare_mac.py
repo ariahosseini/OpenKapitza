@@ -80,7 +80,7 @@ def main(argv=None) -> int:
     for name, (film, p) in pc.cases().items():
         spec = copy.deepcopy(pc.base())
         spec.spot_pressure_GPa = p
-        h = pc.H_GUESS[film.kind]
+        h = pc.h_guess(p)
         spec.imposed_flux, spec.presplit_K = h * 1e6 * pc.JUMP_K, pc.JUMP_K
         if a.smoke:
             c2.shorten(spec)

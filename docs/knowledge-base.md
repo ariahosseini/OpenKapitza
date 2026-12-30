@@ -5238,11 +5238,24 @@ the old value. Correct them with the wall virial of `relaxed.data` before
 reading a stress flag. The strained-wall origin also applies to old Pzz
 readings in §16–§17.
 
-## 61. Water films between Si and Ge at zero load (29 Dec 2026, sweep still running)
+## 61. Water and decane films between Si and Ge (29 Dec 2026)
 
-Mac runs from `scripts/prepare_contamination.py` (SPC/E, zero load, HEX drive,
-1 ns production). Dry reference: the ×1 LJ contact at 0 GPa of §26, same drive,
-18.1 ± 1.0 MW/m²K.
+Mac runs from `scripts/prepare_contamination.py` (HEX drive, 1 ns production).
+Dry references, same drive: the ×1 LJ contact of §26, 18.1 ± 1.0 MW/m²K at 0
+GPa and 41.1 ± 0.8 at 1 GPa (43.7 ± 1.4 annealed, §46).
+
+| Film | Load | **h (MW/m²K)** | Dry contact |
+|---|---|---|---|
+| water 3, 6, 10 Å | 0 | **15 ± 1.5** (one value for all three) | 18.1 ± 1.0 |
+| decane 6 Å | 0 | **14 ± 2** | 18.1 ± 1.0 |
+| water 6 Å | 1 GPa | **43 ± 3** | 41–44 |
+
+**In short: a nanometre of water or oil does not add a resistance worth
+modelling to a van der Waals contact.** It takes the place of the dry contact
+and conducts about the same, at both loads. Pressure matters three times over;
+the film does not. This holds for bare, unreactive faces only.
+
+**Zero-load water in detail:**
 
 | Film | ΔT over production | h, last 500 ps | h, exponential fit |
 |---|---|---|---|
@@ -5256,7 +5269,7 @@ off. The mean of the three curves fits 15.2 with a free time constant (350 ±
 error is the extrapolation, not the noise. The 1 ns averages (17.2, 17.1,
 17.8) are high: NEMD_UNEQUILIBRATED is right here. The deck was sized for h =
 50, so the start split (20 K) was a third of the real jump, and a joint this
-resistive fills slowly (C·L/2h). A follow-up should start at h = 15.
+resistive fills slowly (C·L/2h). `prepare_contamination.py` now starts from the measured values.
 
 **Reading.**
 - Three times the film changes nothing. Water this thin adds about 0.5–1.5 ×
@@ -5270,3 +5283,14 @@ resistive fills slowly (C·L/2h). A follow-up should start at h = 15.
 - The relax warnings (+0.30, +0.34, +0.54 GPa) are the frozen-wall offset of
   §60: 0.30, 0.30 and 0.46 GPa from the relaxed cells. Corrected, all three
   sat at −0.09 to −0.11 GPa in production.
+- **Decane at zero load** was still rising at the end (30 → 46 K over 1 ns,
+  still climbing in the last frame): 16.1 over the last 500 ps, 14.3 from the
+  heat-capacity fit. Low confidence beyond "similar to water". It is a liquid
+  too (in-plane D = 1.0 × 10⁻⁹ m²/s).
+- **Water at 1 GPa** is settled (no trend, −6 ± 8 %): 42.7 ± 1.3 by block
+  error, ± 3 with the window-to-window spread of §59. The gap closes from 12.9
+  to 9.5 Å, the film stays even, and it flows 3.7× slower (D = 0.68 × 10⁻⁹):
+  squeezed, not frozen. In real contacts such a film would partly squeeze out
+  sideways, which a periodic cell cannot show.
+- Errors against the dry contacts: the §26 dry cells had undimerised faces
+  (about 7 % low, §56), so differences under 10 % mean nothing here.
