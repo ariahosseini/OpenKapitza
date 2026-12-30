@@ -5238,7 +5238,7 @@ the old value. Correct them with the wall virial of `relaxed.data` before
 reading a stress flag. The strained-wall origin also applies to old Pzz
 readings in §16–§17.
 
-## 61. Water films between Si and Ge: first two cells (29 Dec 2026, sweep still running)
+## 61. Water films between Si and Ge at zero load (29 Dec 2026, sweep still running)
 
 Mac runs from `scripts/prepare_contamination.py` (SPC/E, zero load, HEX drive,
 1 ns production). Dry reference: the ×1 LJ contact at 0 GPa of §26, same drive,
@@ -5248,15 +5248,18 @@ Mac runs from `scripts/prepare_contamination.py` (SPC/E, zero load, HEX drive,
 |---|---|---|---|
 | water 3 Å | 45 → 60 K | 16.0 | 15.2 ± 0.7 |
 | water 6 Å | 40 → 63 K | 15.8 | 15.4 ± 0.4 |
+| water 10 Å | 44 → 61 K | 16.3 | 13.9 (time constant not resolved) |
 
-**Value to use: 15.5 ± 1 for both.** The 1 ns average (17.2, 17.1) is high:
-NEMD_UNEQUILIBRATED is right here. The deck was sized for h = 50, so the
-start split (20 K) was a third of the real jump, and a joint this resistive
-fills with a time constant C·L/2h ≈ 0.5 ns. A follow-up should start at
-h = 16.
+**Value to use: 15 ± 1.5 for all three.** The jump had not quite levelled
+off. The mean of the three curves fits 15.2 with a free time constant (350 ±
+90 ps) and 13.5 with the 760 ps that classical heat capacities give, so the
+error is the extrapolation, not the noise. The 1 ns averages (17.2, 17.1,
+17.8) are high: NEMD_UNEQUILIBRATED is right here. The deck was sized for h =
+50, so the start split (20 K) was a third of the real jump, and a joint this
+resistive fills slowly (C·L/2h). A follow-up should start at h = 15.
 
 **Reading.**
-- Doubling the film changes nothing. Water this thin adds about 0.5–1 ×
+- Three times the film changes nothing. Water this thin adds about 0.5–1.5 ×
   10⁻⁹ m²K/W of its own (0.6–0.8 W/m·K), against 65 × 10⁻⁹ for the joint: the
   resistance sits at the two water–solid faces, not in the water.
 - At zero load a thin water film conducts about as well as the dry contact it
@@ -5264,4 +5267,6 @@ h = 16.
   OH-covered face would be better coupled.
 - The film is a liquid (in-plane D = 2.5 × 10⁻⁹ m²/s, the bulk SPC/E value),
   spread evenly with no dry patches. Both faces stayed fully dimerised.
-- The +0.30 and +0.34 GPa relax warnings are the frozen-wall offset of §60.
+- The relax warnings (+0.30, +0.34, +0.54 GPa) are the frozen-wall offset of
+  §60: 0.30, 0.30 and 0.46 GPa from the relaxed cells. Corrected, all three
+  sat at −0.09 to −0.11 GPa in production.
