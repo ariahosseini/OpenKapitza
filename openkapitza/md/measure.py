@@ -185,8 +185,8 @@ def check_relax_settle(log: Path, spec: NEMDSpec, flags: FlagSet) -> dict | None
     # the averaged window is loaded in both modes (stress: throughout; strain:
     # the load stage re-averages), so Pzz is judged about the applied load
     target = spec.spot_pressure_GPa or 0.0
-    if "pzz_mean_bar" in r:
-        # LAMMPS divides the virial by the whole box, which includes the empty
+    if "pzz_mean_bar" in r and not r.get("pzz_from_wall"):
+        # Decks before 28 Dec 2026 print the virial Pzz. LAMMPS divides the virial by the whole box, which includes the empty
         # headroom above the piston: rescale to the slab the atoms occupy
         # (Si/Ge: x1.05-1.07; under a 2 GPa load 1.76 -> 1.88 GPa).
         f = _slab_factor(Path(log), spec)
@@ -270,6 +270,14 @@ def measure_kapitza(run_dir: Path | str, spec: NEMDSpec, flags: FlagSet, *,
         bulk_a = (g.bulk_a[0], interface_z)
         bulk_b = (interface_z, g.bulk_b[1] + wall_shift)
         profile = replace(profile, interface_z=interface_z)
+    if getattr(spec, "interface_film_ang", 0.0):
+        # A film at the plane (oxide skins, KB 57): fit the metal only, so the
+        # extrapolated jump is the resistance of the whole film.
+        cut = spec.interface_film_ang / M_TO_ANG
+        bulk_a = (bulk_a[0], min(bulk_a[1], interface_z - cut))
+        bulk_b = (max(bulk_b[0], interface_z + cut), bulk_b[1])
+        if bulk_a[1] <= bulk_a[0] or bulk_b[1] <= bulk_b[0]:
+            raise ValueError("film exclusion leaves no bulk to fit: lengthen the slabs")
     frames_interface = interface_z
     if spec.ttm is not None:
         # Two-temperature run: next to the interface the metal lattice and its

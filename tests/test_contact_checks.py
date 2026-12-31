@@ -101,6 +101,41 @@ class DopedSilicon(unittest.TestCase):
         r = run_continuum(build_joint("Al", "Al", doping_a_cm3=1e20, **kw))
         self.assertNotIn("DOPED_SI_CONDUCTIVITY", codes(r))
 
+    def test_k_scaled_by_liao_ratio(self):
+        # P0-13 closed (KB 48): Liao et al. 2015 Fig. 4, 300 K.
+        from openkapitza.schema.inputs import doped_si_factor
+        self.assertAlmostEqual(doped_si_factor(1e21, "p")[0], 0.544, delta=0.005)   # "up to 45 %"
+        self.assertAlmostEqual(doped_si_factor(1e21, "n")[0], 0.626, delta=0.005)
+        self.assertAlmostEqual(doped_si_factor(1e19, "p")[0], 0.854, delta=0.005)
+        self.assertEqual(doped_si_factor(1e14, "p")[0], 1.0)
+        f, lo, hi = doped_si_factor(1e20)                  # type not stated: p, band to n
+        self.assertEqual((f, lo), (doped_si_factor(1e20, "p")[0],) * 2)
+        self.assertAlmostEqual(hi, doped_si_factor(1e20, "n")[0])
+        kw = dict(sigma_a_um=0.3, sigma_b_um=0.5, slope_a=0.05, slope_b=0.08,
+                  pressure_MPa=1.0, temperature_K=300.0)
+        base = build_joint("Si", "Al", **kw)
+        p = build_joint("Si", "Al", doping_a_cm3=1e20, doping_type_a="p", **kw)
+        n = build_joint("Si", "Al", doping_a_cm3=1e20, doping_type_a="n", **kw)
+        self.assertAlmostEqual(p.material_a.k.si / base.material_a.k.si, 0.704, delta=0.005)
+        self.assertGreater(n.material_a.k.si, p.material_a.k.si)
+        self.assertEqual(p.material_b.k.si, base.material_b.k.si)      # Al untouched
+        hp, h0 = (run_continuum(j).primary.h_joint.si for j in (p, base))
+        self.assertLess(hp, h0)
+        with self.assertRaises(ValueError):
+            build_joint("Si", "Al", doping_a_cm3=1e20, doping_type_a="x", **kw)
+
+    def test_agent_passes_doping_through(self):
+        # The agent asked for doping but never handed it to build_joint (fixed 18 Dec).
+        from openkapitza.agent.session import Session
+        s = Session(n_samples=20)
+        s.start()
+        for a in ["Si", "", "Al", "", "300", "bare", "1 MPa", "0.3", "0.5", "0.05", "0.08",
+                  "vacuum", "uniform", "", "set doping_a_cm3=1e20", "set doping_type_a=p",
+                  "run"]:
+            s.handle(a)
+        self.assertAlmostEqual(s.result.inputs.doping_factor_a, 0.704, delta=0.005)
+        self.assertIn("DOPED_SI_CONDUCTIVITY", {str(f.code) for f in s.result.flags.flags})
+
 
 if __name__ == "__main__":
     unittest.main()

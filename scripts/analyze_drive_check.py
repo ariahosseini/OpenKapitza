@@ -89,9 +89,26 @@ def choose(r: dict) -> str:
     return "single"
 
 
-def verdict(h: float, e: float) -> dict:
+def nemd_in(root: Path) -> dict:
+    """NEMD runs measured in this folder (nemd_* jobs, KB 46), by drive name.
+    Used instead of the KB 41/43 table when present, so an annealed set is
+    compared with its own drives, not with the unannealed ones."""
+    sys.path.insert(0, str(REPO / "scripts"))
+    from analyze_weekend import measure
+    names = {"heat": "HEX", "ehex": "eHEX", "langevin": "Langevin"}
+    out = {}
+    for wd in sorted(p for p in root.iterdir() if p.is_dir() and p.name.startswith("nemd_")):
+        done = wd / "job.done"
+        if not done.is_file() or done.read_text().strip() not in ("0", ""):
+            continue
+        m = measure(wd)
+        out[names.get(m["flux_mode"], m["flux_mode"])] = (m["h"], m["err"])
+    return out
+
+
+def verdict(h: float, e: float, nemd: dict | None = None) -> dict:
     rows = {}
-    for drive, (hn, en) in NEMD.items():
+    for drive, (hn, en) in (nemd or NEMD).items():
         ratio = hn / h
         err = ratio * math.hypot(en / hn, e / h) if e > 0 else None
         below = err is not None and (1.0 - ratio) / err > SIGMA
@@ -147,6 +164,11 @@ def main(argv=None) -> int:
     if a.calibrate:
         return main_calibrate(root)
     res = {}
+    nemd = nemd_in(root)
+    if nemd:
+        print("NEMD in this folder (used for the ratios): " +
+              ", ".join(f"{k} {v[0]:.1f} +/- {v[1]:.1f}" for k, v in nemd.items()))
+        res["nemd"] = {k: {"h": v[0], "err": v[1]} for k, v in nemd.items()}
     for wd in sorted(p for p in root.iterdir() if p.is_dir() and p.name.startswith("emd_")):
         done = wd / "job.done"
         if not done.is_file() or done.read_text().strip() not in ("0", ""):
@@ -168,11 +190,12 @@ def main(argv=None) -> int:
         if "h" in best:
             print(f"  using the {use} fit" + (" (one decay carries the variance)"
                                              if use == "single" else ""))
-            r["verdict"] = verdict(best["h"], best["err"])
+            r["verdict"] = verdict(best["h"], best["err"], nemd)
             for drive, v in r["verdict"].items():
                 e = f" +/- {v['err']:.2f}" if v["err"] else ""
                 print(f"  NEMD/EMD {drive:9} {v['ratio']:.2f}{e}  {v['reads']}")
-    hs = [r[r["used"]]["h"] for r in res.values() if "h" in r.get(r.get("used", ""), {})]
+    hs = [r[r["used"]]["h"] for k, r in res.items()
+          if k != "nemd" and "h" in r.get(r.get("used", ""), {})]
     if len(hs) == 2:
         print(f"\nslab-length check: {hs[0]:.1f} vs {hs[1]:.1f} MW/m2K "
               f"({'agree' if abs(hs[0] - hs[1]) / max(hs) < 0.2 else 'DISAGREE: inconclusive'})")

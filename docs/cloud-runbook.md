@@ -139,6 +139,27 @@ Not part of this set. Test first on the free Colab T4 with
 rented GPU (A100 class, Vast.ai or RunPod) comes after that works. The GPU
 build is the KOKKOS-CUDA one in [`cluster-runbook.md`](cluster-runbook.md#0b-a-second-gpu-build-for-tier-2-mlips-gpu-nodes-only).
 
+## Second batch (Si/Cu, 128 nm Si/Ge, throughput, bulk k; prepared 26 Dec 2026)
+
+Same machine and the same launch, setup and bring-home steps as above, with
+`BATCH=2 bash scripts/cloud_setup.sh` in step 2. It writes `~/ok_cloud2`
+([`scripts/prepare_cloud2.py`](../scripts/prepare_cloud2.py)), smoke-tests
+the decks and points at `~/ok_cloud2/RUN.md`. S-C, S-E, S-F, the 64 nm
+repeat and the equilibration run go on the Mac instead
+([`scripts/prepare_mac.py`](../scripts/prepare_mac.py)).
+
+| job | item | what | estimate |
+|---|---|---|---|
+| sa/sicu_2ns | S-A | Cu/Si MEAM, steady 1 ns, production 2.5 ns, 96 ranks | ~29 h |
+| sb/r08_128nm | S-B | Si/Ge 128 nm per side, steady 1.6 ns, 48 ranks | ~14 h |
+| sd/throughput.sh | S-D | same deck at 24/48/96/192 ranks (P1-11) | ~0.3 h |
+| sd/run_kappa.py | S-D | SW-Si k at 500 K, 22–174 nm, 48 ranks (P5-1) | ~4 h |
+
+**About 29 h and $290 on-demand.** Si/Cu sets the length. The estimates use
+the speeds measured on the 25 Dec machine (the logs in `~/ok_jobs/cloud`),
+not the cost model, which was 1.5–2× optimistic for MEAM. Lower the AWS
+spend limit to about $400 before launch.
+
 ## Other machines
 
 Anything with 64+ physical cores and Ubuntu works: `cloud_setup.sh` counts

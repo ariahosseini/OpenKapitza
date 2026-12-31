@@ -193,12 +193,55 @@ FIELDS: list[Field] = [
           "larger slopes and over-predict conductance. If missing it is estimated from "
           "roughness (Antonetti's correlation) and flagged: a weak correlation, off by "
           "2x for some finishes.",
-          unit=None, lo=0.0, hi=2.0, applies=bare, required=no,
+          unit=None, lo=0.0, hi=2.0,
+          applies=bare, required=no,
           default_reason="estimated from roughness and flagged"),
     Field("slope_b", "Mean absolute asperity slope of surface B? Leave blank if not "
           "measured.", "As for surface A.",
-          unit=None, lo=0.0, hi=2.0, applies=bare, required=no,
+          unit=None, lo=0.0, hi=2.0,
+          applies=bare, required=no,
           default_reason="estimated from roughness and flagged"),
+    Field("topography_a", "No slope for surface A: do you have a measured profile or "
+          "height map of it as a file (profilometer, optical profiler or AFM export: "
+          "text/CSV columns or .npy)? Give its path (several maps: comma-separated, which is better), or leave blank to estimate the slope.",
+          "From the file's spectrum the roughness and slope a stylus profilometer would "
+          "report are computed, the pair the contact model was calibrated on. This fixes "
+          "the main error of AFM and optical slopes, which read several times too high.",
+          kind="text", applies=lambda a: bare(a) and a.get("slope_a") is None, required=no,
+          default_reason="slope estimated from roughness and flagged"),
+    Field("topography_b", "No slope for surface B: a profile or height map file of it? "
+          "Leave blank to estimate.", "As for surface A.",
+          kind="text", applies=lambda a: bare(a) and a.get("slope_b") is None, required=no,
+          default_reason="slope estimated from roughness and flagged"),
+    Field("topography_dx_um", "Sample spacing (pixel size) of the profile or map file?",
+          "Needed for a single column of heights or a height map; a two-column file "
+          "(position, height) carries its own spacing.",
+          unit="um", units=_LEN, lo=0.0, hi=1e4,
+          applies=lambda a: bare(a) and bool(a.get("topography_a") or a.get("topography_b")),
+          required=no, default_reason="taken from the file's position column"),
+    Field("topography_height_unit", "Unit of the heights in the file?",
+          "Profilometers usually export um, AFMs nm or m.",
+          kind="choice", choices=("um", "nm", "m", "mm"),
+          applies=lambda a: bare(a) and bool(a.get("topography_a") or a.get("topography_b")),
+          required=no, default="um", default_reason="the common profilometer unit"),
+    Field("contact_map", "Use one of the height maps (2-D) to solve the elastic contact "
+          "exactly? Give its path (path@pixel_um), or leave blank.",
+          "If the pair turns out elastic, the map's exact elastic solution corrects Mikic's "
+          "correlation for the surface's real shape: polished, plateau-like surfaces "
+          "conduct more than the Gaussian model says (KB 53, 55).",
+          kind="text", applies=lambda a: bare(a) and bool(a.get("topography_a")
+                                                          or a.get("topography_b")),
+          required=no, default_reason="Mikic's Gaussian correlation alone"),
+    Field("topography_combine", "The files: several maps from the same instrument "
+          "(median), or different instruments to join into one spectrum (stitch)?",
+          "Maps from one instrument are compared and the median slope used. Spectra from "
+          "different instruments (e.g. optical plus AFM) are stitched so the stylus band "
+          "is covered with little extrapolation.",
+          kind="choice", choices=("median", "stitch"),
+          applies=lambda a: bare(a) and any("," in str(a.get(k) or "") or ";" in
+                                            str(a.get(k) or "")
+                                            for k in ("topography_a", "topography_b")),
+          required=no, default="median", default_reason="same-instrument maps assumed"),
     Field("slope_instrument", "How were the slopes measured: stylus profilometer, "
           "optical profiler, or AFM?",
           "CMY was calibrated on stylus slopes. Finer instruments report larger slopes "
@@ -271,11 +314,19 @@ FIELDS: list[Field] = [
           unit="MPa", units=_PRESS, lo=0.0, hi=1000.0, applies=bare, required=no,
           advanced=True),
     Field("doping_a_cm3", "Dopant concentration of side A, if it is doped silicon "
-          "(cm^-3)?", "Above ~1e19 cm^-3 silicon conducts less than its handbook value; "
-          "the answer is flagged.", unit=None, lo=0.0, hi=1e23, required=no, advanced=True),
+          "(cm^-3)?", "Above ~1e18 cm^-3 silicon conducts less than its handbook value; "
+          "k is scaled by the first-principles ratio (Liao et al. 2015).", unit=None, lo=0.0,
+          hi=1e23, required=no, advanced=True),
     Field("doping_b_cm3", "Dopant concentration of side B, if it is doped silicon "
           "(cm^-3)?", "As for side A.", unit=None, lo=0.0, hi=1e23, required=no,
           advanced=True),
+    Field("doping_type_a", "Is side A's silicon n-type or p-type?",
+          "Holes scatter phonons more: p-type loses up to 46 % of k at 1e21, n-type 37 %. "
+          "Not stated: p-type is used.", kind="choice", choices=("n", "p"),
+          applies=lambda a: a.get("doping_a_cm3") is not None, required=no, advanced=True),
+    Field("doping_type_b", "Is side B's silicon n-type or p-type?", "As for side A.",
+          kind="choice", choices=("n", "p"),
+          applies=lambda a: a.get("doping_b_cm3") is not None, required=no, advanced=True),
     Field("Hv_a_GPa", "Bulk Vickers hardness of side A (your measurement)?",
           "Replaces the database value, its least reliable field.",
           unit="GPa", units=("GPa", "MPa"), lo=0.0, hi=100.0, required=no, advanced=True),

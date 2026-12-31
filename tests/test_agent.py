@@ -115,13 +115,16 @@ class Planner(unittest.TestCase):
         self.assertEqual(s.plan.md, "not needed")
         self.assertEqual(plan(s.result).md, "not needed")
 
-    def test_smooth_aluminium_joint_could_need_it_but_has_no_route(self):
-        # Smooth, high-k contact spots make the interface share non-trivial: sweeping the
-        # DMM placeholder over its band moves h by ~14 %. Alloys have no MD route.
+    def test_smooth_aluminium_joint_is_electronic_not_md(self):
+        # S-4 (KB 47): smooth, high-k Al spots used to put ~14 % on the phonon-DMM
+        # placeholder and recommend MD. Across a metal/metal face electrons carry the
+        # heat (~10 GW/m^2K, electronic DMM), so phonon MD is never planned.
         s = self._session(["Al6061", "", "Al6061", "", "300", "bare", "1 MPa", "0.4", "0.4",
                            "0.07", "0.07", "vacuum", "uniform", "", "run"])
-        self.assertEqual(s.plan.md, "recommended")
-        self.assertEqual(s.plan.route_status, "none")
+        self.assertEqual(s.plan.md, "not needed")
+        self.assertIn("electrons", s.plan.md_reason)
+        self.assertTrue(str(s.result.kapitza.source).startswith("edmm"))
+        self.assertIsNone(s.plan.route_status)
 
 
 class SessionCommands(unittest.TestCase):

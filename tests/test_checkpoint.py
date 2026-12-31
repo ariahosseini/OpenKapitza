@@ -155,7 +155,11 @@ class JobLoop(unittest.TestCase):
         from openkapitza.agent.jobs import JobBook
         from openkapitza.compute import runner
         spec = small_spec()
-        with tempfile.TemporaryDirectory() as d:
+        # A detached wrapper can still be flushing stdout.log / job.done when the
+        # with-block exits (seen once on CI, 3.13: "Directory not empty"). The
+        # assertions below do not depend on cleanup, so a racing rmtree must not
+        # turn a passing test into an error.
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
             root = Path(d) / "jobs"
             wd = root / "sige"
             wd.mkdir(parents=True)

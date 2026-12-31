@@ -156,3 +156,55 @@ class HardnessOverrides(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MeasuredUnloading(unittest.TestCase):
+    """P0-10 closed (KB 48): Milanez's thesis tabulates every unloading point
+    (Appendix 3; tests/benchmarks/unloading_milanez.csv). First unloading, 58
+    points, model started from its own first-loading point at the table's P_max."""
+
+    SPEC = {"S1": (0.72, 0.041, 10.67, -0.37, 4.1), "S2": (1.29, 0.049, 10.67, -0.37, 3.8),
+            "S3": (3.07, 0.070, 10.67, -0.37, 3.5), "N1": (1.74, 0.076, 4.33, -0.079, 4.2),
+            "N2": (3.0, 0.11, 4.33, -0.079, 4.2), "N3": (4.2, 0.088, 4.33, -0.079, 3.9)}
+
+    @classmethod
+    def setUpClass(cls):
+        import csv
+        from pathlib import Path
+        p = Path(__file__).parent / "benchmarks" / "unloading_milanez.csv"
+        rows = [r for r in csv.reader(l for l in p.open() if not l.startswith("#"))][1:]
+        cls.rows = [(r[0], r[1], *map(float, r[2:])) for r in rows]
+
+    def ratios(self, truncated: bool, p_min_kPa: float = 0.0):
+        out = []
+        for name, (s, m, c1, c2, z) in self.SPEC.items():
+            mine = [r for r in self.rows if r[0] == name]
+            pmax = max(r[2] for r in mine if r[1] == "first_loading") * 1e3
+            zt = z if truncated else None
+            x = (p_over_hc_truncated(pmax, s / m, c1 * 1e9, c2, zt) if zt
+                 else p_over_hc_gaussian(pmax, s / m, c1 * 1e9, c2))
+            for _, ph, P, h, _tm, k, _dt, _q in mine:
+                if ph == "first_unloading" and P >= p_min_kPa:
+                    r = unloading_conductance(k, s * 1e-6, m, P * 1e3, pmax, pmax / x, zt)
+                    out.append(r.h_c / h)
+        return np.array(out)
+
+    @staticmethod
+    def gm_rms(v):
+        return float(np.exp(np.log(v).mean())), float(np.sqrt(((v - 1) ** 2).mean()))
+
+    def test_transcription(self):
+        self.assertEqual(len(self.rows), 184)
+        self.assertEqual(sum(r[1] == "first_unloading" for r in self.rows), 58)
+
+    def test_gaussian_unloading_matches_the_data(self):
+        gm, rms = self.gm_rms(self.ratios(False))
+        self.assertAlmostEqual(gm, 1.05, delta=0.03)       # 1.047
+        self.assertLess(rms, 0.27)                         # 25.5 %
+
+    def test_truncated_unloading_only_above_400_kPa(self):
+        gm_all, _ = self.gm_rms(self.ratios(True))
+        gm_hi, rms_hi = self.gm_rms(self.ratios(True, 400.0))
+        self.assertGreater(gm_all, 1.2)                    # 1.29: over-predicts deep unloading
+        self.assertAlmostEqual(gm_hi, 1.04, delta=0.04)    # 1.044, 19 points
+        self.assertLess(rms_hi, 0.15)

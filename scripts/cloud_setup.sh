@@ -15,6 +15,10 @@
 #      in ~/ok_smoke run to the end on this machine (scripts/run_smoke.py):
 #      every deck must pass before you start the real runs
 #
+# BATCH=2 writes the second batch instead (scripts/prepare_cloud2.py: Si/Cu,
+# 128 nm Si/Ge, throughput, bulk k, into ~/ok_cloud2), smoke-tests its decks,
+# and points at its RUN.md for the order of the steps.
+#
 # Environment: NP (ranks per job, default: physical cores / SLOTS), SLOTS
 # (jobs side by side, default 4), SKIP_SMOKE=1, SKIP_APT=1, JOBS_DIR, SMOKE_DIR,
 # VENV_FLAGS / PIP_FLAGS (passed to python3 -m venv / pip install; offline tests).
@@ -25,8 +29,16 @@ DEST="${1:-$HOME/lammps-openkapitza}"
 TAG="stable_30Sep2026"
 COMMIT="8de817dd79bfe4525d5d39246a212d833e6dee07"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-JOBS_DIR="${JOBS_DIR:-$HOME/ok_cloud}"
-SMOKE_DIR="${SMOKE_DIR:-$HOME/ok_smoke}"
+BATCH="${BATCH:-1}"
+if [[ "$BATCH" == 2 ]]; then
+  PREP=prepare_cloud2.py
+  JOBS_DIR="${JOBS_DIR:-$HOME/ok_cloud2}"
+  SMOKE_DIR="${SMOKE_DIR:-$HOME/ok_smoke2}"
+else
+  PREP=prepare_cloud.py
+  JOBS_DIR="${JOBS_DIR:-$HOME/ok_cloud}"
+  SMOKE_DIR="${SMOKE_DIR:-$HOME/ok_smoke}"
+fi
 SLOTS="${SLOTS:-4}"
 
 say() { printf '\n==> %s\n' "$*"; }
@@ -118,20 +130,29 @@ if [[ -f "$JOBS_DIR/jobs.json" ]]; then
   SKIP_SMOKE=1
 else
 say "Writing the job set into $JOBS_DIR"
-"$PY" "$REPO/scripts/prepare_cloud.py" "$JOBS_DIR" --potentials "$POT" --np "$NP" --slots "$SLOTS"
+"$PY" "$REPO/scripts/$PREP" "$JOBS_DIR" --potentials "$POT" --np "$NP" --slots "$SLOTS"
 if [[ "${SKIP_SMOKE:-0}" != 1 ]]; then
   say "Smoke run: every deck, shortened, run to the end here (about 10-20 minutes)"
   rm -rf "$SMOKE_DIR"
-  "$PY" "$REPO/scripts/prepare_cloud.py" "$SMOKE_DIR" --potentials "$POT" --smoke \
+  "$PY" "$REPO/scripts/$PREP" "$SMOKE_DIR" --potentials "$POT" --smoke \
     --np "$NP" --slots "$SLOTS" > /dev/null
   "$PY" "$REPO/scripts/run_smoke.py" "$SMOKE_DIR" --lmp "$LMP" --np "$NP" --parallel "$SLOTS" \
     || die "a smoke run failed (above; details in $SMOKE_DIR/smoke_report.json). Do not start the real runs."
+  if [[ "$BATCH" == 2 ]]; then
+    "$PY" "$REPO/scripts/$PREP" "$JOBS_DIR" --potentials "$POT" --np "$NP" \
+      --slots "$SLOTS" --force | tail -2
+  else
   RATE="$("$PY" -c "import json;print(json.load(open('$SMOKE_DIR/smoke_report.json'))['core_rate'] or 1.0)")"
   "$PY" "$REPO/scripts/prepare_cloud.py" "$JOBS_DIR" --potentials "$POT" --np "$NP" \
     --slots "$SLOTS" --core-rate "$RATE" | tail -2
+  fi
 fi
 fi
 
+if [[ "$BATCH" == 2 ]]; then
+  say "Ready. Batch 2: follow $JOBS_DIR/RUN.md (throughput first, on the idle machine)."
+  exit 0
+fi
 cat <<EOF
 
 Ready. LAMMPS $TAG ($COMMIT; extras: ${WITH:-reused build}), $SLOTS slots x $NP ranks.

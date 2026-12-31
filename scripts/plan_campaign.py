@@ -24,13 +24,13 @@ from openkapitza.md.campaign import collect_campaign, plan_campaign, write_campa
 from openkapitza.md.nemd import NEMDGeometry, NEMDSpec  # noqa: E402
 
 # Si/Ge, SiCGe.tersoff. Base cell sits mid-ladder on every axis, so each
-# ladder brackets it. Steady-state time: take from find_equilibration_time.py
-# on the cluster's first rung; 100 ps is a placeholder sized from the 400 ps
-# local run and must be confirmed.
+# ladder brackets it. Steady-state time: the jump settles with a 48 +- 13 ps time
+# constant at 16 nm per side (2 ns run, KB 59), so 200 ps is four of them. Longer
+# cells need more: at least 400 ps at 64 nm (KB 17).
 PRESETS = {
     "sige": dict(
         base=dict(cross_nm=4.3, length_nm=16.0, production_ps=500.0, delta_K=40.0,
-                  steady_ps=100.0),
+                  steady_ps=200.0),
         cross_sections_nm=(2.2, 3.3, 5.4, 6.5),
         lengths_nm=(8.0, 32.0, 64.0),
         durations_ps=(250.0, 1000.0),

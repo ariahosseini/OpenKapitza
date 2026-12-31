@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import math
 import re
+import shlex
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
@@ -396,7 +397,7 @@ def extrapolate(points: list[KappaPoint], flags: FlagSet, *,
 
 def _run(lmp: Path, work: Path, deck: str, timeout: int) -> str:
     (work / "kappa.in").write_text(deck)
-    run = subprocess.run([str(lmp), "-in", "kappa.in"], cwd=work,
+    run = subprocess.run([*shlex.split(str(lmp)), "-in", "kappa.in"], cwd=work,
                          capture_output=True, text=True, timeout=timeout)
     if run.returncode != 0:
         errors = [l for l in run.stdout.splitlines() if "ERROR" in l]

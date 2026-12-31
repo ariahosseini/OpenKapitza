@@ -25,8 +25,8 @@ def build_joint(
     material_a: str,
     material_b: str,
     *,
-    sigma_a_um: float,
-    sigma_b_um: float,
+    sigma_a_um: float | None = None,
+    sigma_b_um: float | None = None,
     pressure_MPa: float,
     temperature_K: float,
     slope_a: float | None = None,
@@ -61,6 +61,16 @@ def build_joint(
     slope_instrument: str | None = None,
     doping_a_cm3: float | None = None,
     doping_b_cm3: float | None = None,
+    doping_type_a: str | None = None,
+    doping_type_b: str | None = None,
+    topography_a=None,
+    topography_b=None,
+    topography_dx_um: float | None = None,
+    topography_height_unit: str = "um",
+    topography_length_unit: str = "um",
+    topography_combine: str = "median",
+    contact_map_a=None,
+    contact_map_b=None,
 ) -> JointInputs:
     """Assemble a JointInputs from values in laboratory units.
 
@@ -95,8 +105,23 @@ def build_joint(
     load-dependent indentation (10-200 gf) on YOUR surfaces. Measured values
     beat the database: hardness is its least reliable field, and Cu and pure
     Al have no published c1/c2 at all (knowledge base 12.11).
+
+    `topography_*` is a side's measured profile or height map (a file path for
+    `contact.psd.load_topography`, a `ProfilePSD`, or a list of them for several maps
+    of the same surface: median slope, spread flagged; a (path, dx_um) pair
+    gives a file its own pixel size). `contact_map_*` is a 2-D height map of a
+    side (path, (path, dx_um), or (array in m, dx in m)) used to solve the
+    elastic contact exactly (contact/bem.py, KB 55): the elastic branch is
+    then Mikic times that map's correction for its non-Gaussian shape. One map
+    is one rough side on a flat; two are summed. `topography_combine="stitch"` instead
+    merges the files' spectra into one (different instruments, KB 54). Its spectrum is passed
+    through the ISO stylus band to give the stylus-equivalent sigma and slope
+    CMY was calibrated on (P0-12, KB 52). Numbers given explicitly win: a
+    measured `sigma_*_um` is kept and only the slope is taken from the
+    spectrum, which is the recommended split for AFM data (an AFM scan is too
+    short to see the waviness that sets sigma).
     """
-    flags = flags or FlagSet()
+    flags = flags if flags is not None else FlagSet()
     a = load_material(material_a, flags)
     b = load_material(material_b, flags)
     for mat, hv, c1, c2, side in ((a, Hv_a_GPa, c1_a_GPa, c2_a, "a"),
@@ -114,22 +139,76 @@ def build_joint(
             mat.c1 = Quantity.parse(c1, "GPa", provenance=Provenance.USER_MEASURED, name="c1")
             mat.c2 = Quantity.parse(c2, "-", provenance=Provenance.USER_MEASURED, name="c2")
 
+    # P0-13: degenerately doped silicon conducts less (Liao et al. 2015, Fig. 4).
+    from .schema.inputs import doped_si_factor
+    factors = []
+    for mat, n, t, side in ((a, doping_a_cm3, doping_type_a, "a"),
+                            (b, doping_b_cm3, doping_type_b, "b")):
+        if t is not None and t not in ("n", "p"):
+            raise ValueError(f'doping_type_{side} must be "n" or "p"')
+        f = None
+        if n is not None and mat.key == "Si":
+            f, lo, hi = doped_si_factor(n, t)
+            if f < 0.99:
+                mat.k = mat.k.with_(si=mat.k.si * f,
+                                    uncertainty=max(mat.k.uncertainty or 0.0,
+                                                    mat.k.si * max(hi - f, 0.05)),
+                                    note=f"doped {n:.1e} cm^-3: x{f:.2f} (Liao et al. 2015)")
+        factors.append(f)
+
     if hardness_rel_unc is not None:
         a.Hv = a.Hv.with_(uncertainty=a.Hv.si * hardness_rel_unc)
         b.Hv = b.Hv.with_(uncertainty=b.Hv.si * hardness_rel_unc)
 
-    def surf(sigma_um: float, slope: float | None) -> SurfaceSpec:
-        s = Quantity.parse(
-            sigma_um, "um", rel_uncertainty=sigma_rel_unc,
-            provenance=Provenance.USER_MEASURED, name="sigma",
-        )
+    def topo(source, side: str):
+        if source is None:
+            return None
+        from .contact.psd import (ProfilePSD, load_topography, stitch_psds,
+                                  stylus_equivalent, stylus_equivalent_multi)
+        srcs = [source] if isinstance(source, (str, ProfilePSD)) or (
+            isinstance(source, tuple) and len(source) == 2
+            and isinstance(source[1], (int, float))) else list(source)
+
+        def one(item):
+            if isinstance(item, ProfilePSD):
+                return item
+            path, dx = (item if isinstance(item, tuple) else (item, topography_dx_um))
+            return load_topography(path, dx_um=dx, height_unit=topography_height_unit,
+                                   length_unit=topography_length_unit)
+
+        psds = [one(x) for x in srcs]
+        if topography_combine == "stitch" and len(psds) > 1:
+            return stylus_equivalent(stitch_psds(psds, flags, side=side.upper()), flags,
+                                     side=side.upper(), instrument=slope_instrument)
+        if topography_combine not in ("median", "stitch"):
+            raise ValueError("topography_combine must be 'median' or 'stitch'")
+        return stylus_equivalent_multi(psds, flags, side=side.upper(),
+                                       instrument=slope_instrument)
+
+    topo_a, topo_b = topo(topography_a, "a"), topo(topography_b, "b")
+    for sig, t, side in ((sigma_a_um, topo_a, "a"), (sigma_b_um, topo_b, "b")):
+        if sig is None and t is None:
+            raise ValueError(f"surface {side}: give sigma_{side}_um or topography_{side}")
+
+    def surf(sigma_um: float | None, slope: float | None, t=None) -> SurfaceSpec:
+        if sigma_um is not None:
+            s = Quantity.parse(
+                sigma_um, "um", rel_uncertainty=sigma_rel_unc,
+                provenance=Provenance.USER_MEASURED, name="sigma",
+            )
+        else:
+            s = t.sigma
         m = None
+        inst = slope_instrument
         if slope is not None:
             m = Quantity.parse(
                 slope, "-", rel_uncertainty=slope_rel_unc,
                 provenance=Provenance.USER_MEASURED, name="m",
             )
-        return SurfaceSpec(sigma=s, m=m, slope_instrument=slope_instrument)
+        elif t is not None:
+            m = t.m
+            inst = "stylus-equivalent (PSD)"
+        return SurfaceSpec(sigma=s, m=m, slope_instrument=inst)
 
     gas_spec = None
     if gas is not None:
@@ -165,11 +244,15 @@ def build_joint(
 
     z_q = None
     if z_trunc == "reference":
-        if slope_a is None or slope_b is None:
+        sa = sigma_a_um if sigma_a_um is not None else topo_a.sigma.si * 1e6
+        sb = sigma_b_um if sigma_b_um is not None else topo_b.sigma.si * 1e6
+        ma = slope_a if slope_a is not None else (topo_a.m.si if topo_a else None)
+        mb = slope_b if slope_b is not None else (topo_b.m.si if topo_b else None)
+        if ma is None or mb is None:
             raise ValueError('z_trunc="reference" needs slope_a and slope_b: the '
                              "published truncation levels are tabulated against sigma/m")
         from .contact.truncated import reference_truncation
-        som = (sigma_a_um ** 2 + sigma_b_um ** 2) ** 0.5 / (slope_a ** 2 + slope_b ** 2) ** 0.5
+        som = (sa ** 2 + sb ** 2) ** 0.5 / (ma ** 2 + mb ** 2) ** 0.5
         look = reference_truncation(material_a, som, flags) or reference_truncation(
             material_b, som, flags)
         if look is None:
@@ -183,11 +266,31 @@ def build_joint(
         z_q = Quantity.parse(float(z_trunc), "-", uncertainty=z_trunc_unc,
                              provenance=Provenance.USER_MEASURED, name="z_trunc")
 
+    extra = {}
+    if contact_map_a is not None or contact_map_b is not None:
+        import numpy as _np
+        from .contact.bem import composite_map, prepare_map, read_height_map
+
+        def cmap(item):
+            if isinstance(item, tuple) and isinstance(item[0], _np.ndarray):
+                return _np.asarray(item[0], float), float(item[1])
+            path, dx = (item if isinstance(item, tuple) else (item, topography_dx_um))
+            if dx is None:
+                raise ValueError("a contact map needs its pixel size: (path, dx_um) "
+                                 "or topography_dx_um")
+            return read_height_map(path, dx_um=dx, height_unit=topography_height_unit)
+
+        raw = [cmap(x) for x in (contact_map_a, contact_map_b) if x is not None]
+        Zc, dxc = composite_map(raw)
+        Z, dx, meta = prepare_map(Zc, dxc)
+        extra["contact_map"] = (Z, dx, meta)
+
     return JointInputs(
+        extra=extra,
         material_a=a,
         material_b=b,
-        surface_a=surf(sigma_a_um, slope_a),
-        surface_b=surf(sigma_b_um, slope_b),
+        surface_a=surf(sigma_a_um, slope_a, topo_a),
+        surface_b=surf(sigma_b_um, slope_b, topo_b),
         pressure=Quantity.parse(
             pressure_MPa, "MPa", rel_uncertainty=pressure_rel_unc,
             provenance=Provenance.USER_MEASURED, name="P",
@@ -210,6 +313,10 @@ def build_joint(
         label=label or f"{material_a}/{material_b}",
         doping_a_cm3=doping_a_cm3,
         doping_b_cm3=doping_b_cm3,
+        doping_type_a=doping_type_a,
+        doping_type_b=doping_type_b,
+        doping_factor_a=factors[0],
+        doping_factor_b=factors[1],
     )
 
 

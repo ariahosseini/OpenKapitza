@@ -186,7 +186,7 @@ def main(argv=None) -> int:
     data = REPO / "data" / "structures"
     from build_si_sio2 import geometry as sio2_geometry, nemd_spec as sio2_spec
     for cls in ("strong", "weak"):
-        spec = sio2_spec(sio2_geometry(4.0, 5))
+        spec = sio2_spec(sio2_geometry(4.0, 5), timestep_fs=0.5)   # as the bundled decks
         deck = (data / f"Si100_aSiO2_{cls}_4nm.nemd.in").read_text()
         n_atoms = int(next(ln.split()[0] for ln in
                            (data / f"Si100_aSiO2_{cls}_4nm.data").read_text().splitlines()

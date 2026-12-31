@@ -148,9 +148,13 @@ class JobEntry:
     node_hours: float | None = None
     atoms: int | None = None
     steps: int | None = None
+    # MPI ranks for this job when it differs from the launcher's -np (manifest
+    # "ranks"): a long job gets 2x the ranks and counts as 2 slots
+    ranks: int | None = None
     # events found by a poll nobody was reading (a finishing job's own refresh,
     # KB 39), kept until a reporting poll hands them on
     unreported: list[dict] = field(default_factory=list)
+    queued_at: float = 0.0    # orders jobs queued within the same minute
 
     def log(self, msg: str) -> None:
         self.history.append(f"{time.strftime('%Y-%m-%d %H:%M')} {msg}")
@@ -214,7 +218,7 @@ class JobBook:
                 self.entries[j["name"]] = JobEntry(
                     name=j["name"], workdir=str(self.root / j["name"]),
                     node_hours=j.get("node_hours"), atoms=j.get("atoms"),
-                    steps=j.get("steps"))
+                    steps=j.get("steps"), ranks=j.get("ranks"))
 
     # ---- selection -------------------------------------------------------------
     def select(self, names: list[str]) -> list[JobEntry]:
@@ -247,7 +251,7 @@ class JobBook:
         if slots is not None:
             self.config["local_slots"] = int(slots)
         lw = self.config.get("launcher", "")
-        if self.local_slots > 1 and lw.startswith("mpirun") and "bind-to" not in lw:
+        if self.local_slots > 1 and "mpirun" in lw and "bind-to" not in lw:
             # side-by-side mpiruns each pin their ranks from core 0 by default, so
             # they would share the same cores; let the OS spread them instead
             self.config["launcher"] = lw + " --bind-to none"
@@ -267,9 +271,11 @@ class JobBook:
             if e.status in ("completed", "ingested") and not resubmit:
                 events.append(Event(e.name, "skipped", "already finished"))
                 continue
-            if backend == "local" and self._local_busy() >= self.local_slots:
+            if backend == "local" and self._local_busy() + self._units(e) > self.local_slots \
+                    and self._local_busy() > 0:
                 # a local job already takes every fast core: run one after another
                 e.status, e.backend, e.diagnosis = "queued", "local", None
+                e.queued_at = time.time()
                 e.log("queued (local, waiting for a free slot)")
                 events.append(Event(e.name, "queued",
                                     f"queued: runs when the {self._local_busy()} local job(s) "
@@ -288,17 +294,29 @@ class JobBook:
     def local_slots(self) -> int:
         return int(self.config.get("local_slots", LOCAL_SLOTS))
 
+    def _launcher_np(self) -> int | None:
+        m = re.search(r"-np\s+(\d+)", self.config.get("launcher", ""))
+        return int(m.group(1)) if m else None
+
+    def _units(self, e: JobEntry) -> int:
+        """Slots a job takes: its ranks over the launcher's -np, rounded up."""
+        np_ = self._launcher_np()
+        if not e.ranks or not np_:
+            return 1
+        return max(1, -(-e.ranks // np_))
+
     def _local_busy(self) -> int:
-        return sum(1 for e in self.entries.values()
+        return sum(self._units(e) for e in self.entries.values()
                    if e.backend == "local" and e.status in ("submitted", "running"))
 
     def _start_queued(self) -> list[Event]:
         """Start queued local jobs, in the order they were queued, while slots are free."""
         events = []
         queued = [e for e in self.entries.values() if e.status == "queued"]
-        queued.sort(key=lambda e: next((h for h in e.history if "queued" in h), ""))
+        queued.sort(key=lambda e: (next((h[:16] for h in reversed(e.history) if "queued" in h), ""),
+                                   e.queued_at))
         for e in queued:
-            if self._local_busy() >= self.local_slots:
+            if self._local_busy() + self._units(e) > self.local_slots and self._local_busy() > 0:
                 break
             events.append(self._launch(e, "local"))
         return events
@@ -333,7 +351,10 @@ class JobBook:
             if shutil.which(lmp.split()[0]) is None and not Path(lmp.split()[0]).is_file():
                 raise JobError(f"LAMMPS executable {lmp!r} not found; give it with "
                                "'submit ... lmp=/path/to/lmp'")
-            cmd = f"{self.config.get('launcher', '')} {lmp} -in {deck} -log {log}".strip()
+            launcher = self.config.get("launcher", "")
+            if e.ranks and self._launcher_np():
+                launcher = re.sub(r"-np\s+\d+", f"-np {e.ranks}", launcher, count=1)
+            cmd = f"{launcher} {lmp} -in {deck} -log {log}".strip()
             # on_exit: when this job ends, its wrapper polls the folder, which starts
             # the next queued job, so the queue moves without a watching agent
             import os

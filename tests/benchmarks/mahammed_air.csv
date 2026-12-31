@@ -1,0 +1,16 @@
+# M. A. Mahammed, K. M.-S. Abdullah & M. A. Mohammed, "Thermal Joint Resistance of Solid Materials as a Function of Pressure and Roughness", HEFAT 2010 (7th Int. Conf. Heat Transfer, Fluid Mechanics and Thermodynamics, Antalya), pp. 455-465.
+# Tables 5.1 (G1: brass A1 / Al B1) and 5.2 (G2: Al F1 / Al D1), air at 1 atm, cleaned flats, 25 mm diameter (A = 4.91e-4 m^2). Transcribed by hand from the scanned PDF, 18 Dec 2026.
+# T1,T2 upper brass fluxmeter; T3,T4 upper specimen; T5,T6 lower specimen; T7,T8 lower fluxmeter (C). Fluxmeters brass k = 121 W/mK, 15 mm gauge length.
+# R_j = 0.2525 [3(T4-T5) - (T3-T6)] / [(T1+T7) - (T2+T8)] (their Eq. 58); text values: G1 0.2661 -> 0.0744 K/W, G2 0.45 -> 0.3145 K/W.
+# Surfaces (Table 5.4): sigma um, m, out-of-flatness um, bulk hardness H_B GPa, k W/mK, E GPa, nu:
+#   brass A1 0.166 0.029 7 1.67 121 97 0.32 | Al B1 0.2 0.04 5 1.36 180 69 0.33 | Al F1 1.4 0.09 13 1.36 180 69 0.33 | Al D1 0.528 0.05 40 1.36 180 69 0.33
+run,F_N,T1,T2,T3,T4,T5,T6,T7,T8
+G1,1071,73.5,68.3,60.8,56.1,47.4,44.5,39.0,34.9
+G1,1919,69.1,63.9,57.5,52.7,47.3,44.6,39.1,35.0
+G1,2516,69.6,64.3,57.9,53.1,47.8,45.1,39.5,35.4
+G1,3499,67.9,62.6,56.3,51.5,46.3,43.5,38.0,33.8
+G2,647.15,78.1,72.8,65.8,62.9,51.4,48.4,40.0,35.7
+G2,1032.5,76.8,71.5,64.7,61.7,51.0,48.0,40.0,35.6
+G2,1495.01,76.0,70.6,64.0,60.9,50.9,47.8,39.1,35.4
+G2,1957.6,75.5,70.2,63.4,60.4,50.8,47.6,39.8,35.2
+G2,2593.62,73.8,68.6,62.1,59.1,50.2,47.1,39.4,35.2

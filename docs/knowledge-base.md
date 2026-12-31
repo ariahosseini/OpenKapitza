@@ -970,8 +970,14 @@ At 10¹³ K/s the glass has 80 % fourfold Si (14 % five-, 7 % threefold) and
 2.31 g/cm³; a further 100 ps at 2000 K and re-cooling gives 81 % and 2.35.
 A tenfold change in quench rate and an anneal near Tg barely move the
 defect fraction, which points at the potential rather than the protocol.
-Unconfirmed until a 10¹² K/s run. Every Si/SiO₂ h_K on this potential
-carries the defect content in its flags until then.
+**10¹² K/s glass (27 Dec 2026, Mac, 5.7 ns quench, 3.5 h):** 85 % fourfold
+Si (10.9 % five-, 3.9 % threefold), 2.257 g/cm³, r(Si–O) 1.65 Å; the 10¹³ K/s
+glass built beside it has 79 % (14.7 % five-, 6.5 % threefold), 2.268 g/cm³.
+Ten times slower buys 6 points, so the rate matters a little, but the 95 %
+target would need far slower quenches than MD reaches, if this potential
+reaches it at all. Both glasses fail two checks, fourfold Si and the
+Si–O length (1.61 ± 0.04 Å); density and angles pass. Every Si/SiO₂ h_K on
+this potential states the defect content.
 
 ### Interface bonding: an anneal can leave the interface weakly coupled
 
@@ -4307,3 +4313,999 @@ warm-up.
   (it was ≥ 90 %, a guess, measured with the thin layer).
 - **700 K chosen:** same heat result, ~5.6 eV lower energy, the more
   settled faces. The main set (`--anneal-K 700`) is running.
+
+## 46. Annealed faces: the drive question is settled (S-5; runs 15–16 Nov, analysed 18 Dec 2026)
+
+**The runs.** The main set of §45, plan step 2, on the LJ ×1, 1 GPa contact
+with both faces annealed at 700 K for 300 ps (`~/ok_jobs/drive_annealed`,
+M3 Pro, np = 5): HEX at 0.94 GW/m² and Langevin 0.1 ps, each with the
+interface tally, and the 2 nm equilibrium run for 20 ns. All three finished
+(15 Nov 05:27, 15 Nov 17:40, 16 Nov 03:27) and were not analysed until now.
+`scripts/analyze_drive_check.py` now measures any `nemd_*` job in the same
+folder and uses those values for the ratios instead of the §41/§43 table.
+Results: `docs/figures/data/drive_annealed.json`.
+
+**The faces stayed settled.** 83–89 % / 84–86 % dimerised (A / B) in every
+`relaxed.data`. The equilibrium run drifted **+0.02 K/ns over 20 ns**
+(300.3 → 300.6 K), against +40 K/ns unannealed. Neither driven run moved
+its mean temperature.
+
+| | unannealed (§41, §43) | **annealed** |
+|---|---|---|
+| HEX, 0.94 GW/m² | 40.7 ± 0.5 | **43.7 ± 1.4** (tally 42.7, flux 0.92 vs 0.94 GW/m²) |
+| Langevin 0.1 ps | 66.4 ± 2.4 | **72.7 ± 2.5** (tally 73.7, flux 2.68 vs 2.64 GW/m²) |
+| EMD, 2 nm, one exponential | 36.8 ± 4.9 (warm, 4–20 ns only) | **41.0 ± 3.0** (354 τ, τ = 56.5 ps) |
+| Langevin / HEX | 1.63 | 1.66 |
+
+h in MW/m²K. EMD halves: 41.8 ± 9.2 and 40.6 ± 4.8; quarters 34–48, all
+within their errors. The two-exponential fit splits off a 6.6 ps part with
+13 % of the variance, below the §17 rule (≥ 15 % each), so one exponential is
+quoted.
+
+**Verdict.**
+- **NEMD/EMD: HEX 1.07 ± 0.09, Langevin 1.77 ± 0.14.** Both satisfy the
+  bound (NEMD ≥ EMD). On a contact that conducts ~10× less than the bonded
+  interface the non-equilibrium correction should be small, so the
+  imposed-flux level is the one the equilibrium run supports, and Langevin
+  0.1 ps reads ~1.7× high here. EMD_SHORT (354 τ < 500) means the EMD value,
+  if anything, reads 5–10 % high, which strengthens this.
+- The tally confirms each drive's own flux to 1–2 %, so the gap is in the
+  jump each drive sets up, not in the flux it reports (as §38 found).
+- **For non-bonded and gas-layer contacts, imposed flux (HEX/eHEX) is the
+  drive for absolute h.** This replaces the §26 rule "HEX is not a validated
+  drive for absolute h". Langevin stays the default for bonded interfaces,
+  where the campaign, the damping axis (§43) and the literature comparison
+  were all made with it.
+- **Annealing moved h by +7 % (HEX) and +9 % (Langevin)**, each ~2σ, the
+  same in both drives. The §26 sweep and the gas-layer values (§35, §41) were
+  measured unannealed: their trends stand, and their absolute values are
+  treated as ~5–10 % low (stated, not re-run; plan step 3 of §45 is not
+  triggered by a shift this size).
+
+**Not done.** The 4 nm slab-length check was stopped in §45 and not re-run on
+the annealed cell. The 2 nm halves agree, the drift is clean and one decay
+carries the variance, so it is listed as a confirmation, not a blocker.
+
+## 47. Metal/metal faces: the electronic estimate replaces the phonon DMM (S-4, 18 Dec 2026)
+
+**What was wrong.** Every bare joint took its interface term from the Debye
+(phonon) DMM, metal/metal pairs included: Ni 200/Ni 200, SS 304, Al 6061. The
+flag then read "a Debye-DMM placeholder ... run the Phase-1 NEMD calculation",
+and on a smooth Al 6061 pair the planner recommended MD (the phonon DMM's
+factor-2.5 band moved h by ~14 %). Across a metal/metal face the heat is
+carried by electrons (§23): phonon MD is the wrong tool and the recommendation
+could not be acted on.
+
+**Now** (`md/electron_dmm.py`, `interface_conductance`): when both sides carry
+an `electron:` entry in `materials.yaml`, the face uses
+- the electronic DMM of Gundrum, Cahill & Averback (PRB 72, 245426, 2005),
+  h = Z_a Z_b / (4 (Z_a + Z_b)), Z = γ T v_F, when both sides have
+  free-electron data (γ per volume from Kittel Table 6.3 over the molar
+  volume; v_F from Kittel Table 6.1);
+- otherwise (transition metals, alloys: Ni 200, SS 304) the lowest measured
+  class, **2 GW/m²K**, because the free-electron model over-predicts Al/Ni by
+  ~5× (Li & Feser, arXiv:2311.11220: 1.7–2.6 measured vs 11.3).
+
+Factor-2 band either way; flag `KAPITZA_ELECTRONIC` (INFO), which states the
+measured 1.7–21 GW/m²K range and that oxide films are not included. The
+planner says "not needed: metal/metal contact, electrons carry the heat" for
+these pairs whatever the share. Metal/semiconductor faces (Si/Al, Si/Cu) keep
+the phonon DMM and the MD routes, with the electron–phonon band of §7.
+
+| pair, 300 K | h_K (GW/m²K) | measured |
+|---|---|---|
+| Al/Cu | 7.4 (EDMM) | ~4 (Gundrum); 7–21, likely 8.5–8.8 (Li & Feser) |
+| Al/Al | 10.3 | grain boundary, no measured target |
+| Cu/Cu | 5.8 | — |
+| Ni 200, SS 304, Al/Ni | 2.0 (measured class) | Al/Ni 1.7–2.6 |
+
+h is linear in T, as Gundrum measured. Inputs: Al γ = 1.35 mJ/mol K² over
+9.96 cm³/mol = 135 J/m³K², v_F 2.03×10⁶ m/s; Cu 0.695 / 7.09 = 98 J/m³K²,
+1.57×10⁶ m/s; Al 6061 takes pure-Al values (alloying scatters electrons but
+barely changes γ or v_F).
+
+**Effect on the benchmark: none.** 207 points, geometric mean 1.030, spread
+1.13, unchanged, because the interface term is ≤ 1 % of these joints'
+resistance either way. The change is in what the package says and plans.
+Tests: `tests/test_electron_dmm.py` (range, formula, linear T, fallback,
+metal/semiconductor untouched); the agent test that expected MD for a smooth
+Al 6061 joint now expects "not needed".
+
+## 48. Papers supplied 18 Dec 2026: four items closed, two re-scoped
+
+Seven PDFs: Mahammed et al. (HEFAT 2010), Milanez's thesis (UFSC 2003), Mikic
+(1974), Bahrami, Yovanovich & Marotta (2006), Liao et al. (PRL 2015), Asheghi
+et al. (2002), Marmier et al. (1997). Notes in `docs/papers.yaml`.
+
+**P0-10 unloading: closed.** Milanez's thesis tabulates every point of the
+six tests his paper only plots (App. 3; 184 points, `unloading_milanez.csv`).
+On the 58 first-unloading points, model started from its own first-loading
+point at each test's P_max:
+
+| model | all 58 | P ≥ 400 kPa (19) |
+|---|---|---|
+| Mikic, fully Gaussian | 1.05×, 25 % RMS | 1.02×, 12 % |
+| truncated Gaussian | 1.29×, 46 % | 1.04×, 13 % |
+
+The truncated version over-predicts deep unloading by 1.3–1.5×, as the paper
+said qualitatively; the existing caution below 400 kPa now quotes it.
+Anchoring the model at the measured P_max point instead changes little
+(1.04× / 1.26×), so the error is in the unloading shape, not the start.
+
+**P0-2 Cu/Al in air: closed.** Mahammed et al. give raw temperatures for
+brass/Al (G1) and Al/Al (G2) flats in air at 1 atm, with σ, m, out-of-flatness
+(5–40 µm on 25 mm faces) and bulk hardness (`mahammed_air.csv`). Their Eq. 58
+reproduces their quoted resistances (0.2661 → 0.0744 K/W, 0.45 → 0.3145 K/W).
+Hardness from Sridhar & Yovanovich's correlation on the bulk Brinell value, as
+they did; brass and their Al enter with their own k, E, ν.
+
+| model | pred/meas |
+|---|---|
+| CMY + air gap + macro constriction (P0-9) | 0.87–1.26 on 8 points, 1.06×, 14 % RMS; first G1 point 1.97× |
+| same, vacuum | 0.37–0.92 (air carries 30–60 %) |
+| same, no flatness | 3.1–6.5× |
+
+The first G1 point (1071 N) reads 3× the resistance of the next load, a jump
+the model does not have; it is kept and reported, not dropped. This is the
+first check of the air path on a crowned metal joint, and the macro
+constriction is what makes it work.
+
+**P0-13 doped Si: closed.** Liao et al.'s Fig. 4 (300 K, first principles)
+digitised at 300 dpi: undoped 145.8 W/mK; n-type 144.5 / 138.0 / 122.0 / 91.3,
+p-type 140.6 / 124.5 / 102.7 / 79.3 at 10¹⁸ / 10¹⁹ / 10²⁰ / 10²¹ cm⁻³. The
+ratio now scales Si's k in `build_joint` (`doping_a_cm3`, new
+`doping_type_a` n/p; unstated → p-type with the n-type value as the band), and
+`DOPED_SI_CONDUCTIVITY` reports what was applied. **Bug found on the way:**
+the agent asked for `doping_a/b_cm3` but never passed them to `build_joint`,
+so the old flag could not fire from a session; fixed and tested. Asheghi et
+al. (3 µm films) were not used for the bulk correction: at 300 K their
+boundary scattering is mixed in.
+
+**P5-4 N₂ on Cu: input sourced.** Marmier et al.: measured isosteric heat of
+the N₂ monolayer on Cu(110) 88 ± 4 meV; their LJ model gives 86 meV for one
+molecule and ~32 meV of lateral energy. Calibration target 86 meV (range
+56–92) is in `PHYSISORPTION_MEV`. The MD accommodation run itself remains
+(laptop, short).
+
+**P0-4 elastic branch: stays open, re-scoped.** Bahrami et al. 2006 apply
+Mikic's plasticity index to every polymer specimen in the Marotta–Fletcher
+and Fuller–Marotta sets: γ = 0.17–1.78, plastic or transitional. Polymer/metal
+joints are therefore *not* the elastic test this item assumed, and Fuller &
+Marotta (not supplied) would not supply one either. Their data are in figures
+only. An elastic check needs hard, smooth pairs (polished ceramics, Si/Si).
+
+**Mikic 1974 confirms the elastic branch at source:** prefactor 1.55, exponent
+0.94 (Eq. 23), A_elastic = A_plastic/2, and γ = H/(E′ tan θ) with elastic above
+3 and plastic below 1/3, exactly the constants in `contact/cmy.py` and
+`contact/regime.py`.
+
+## 49. Blank & Weber 2019 supplement: the Cu/Si target (P1-6, 18 Dec 2026)
+
+Supplied: the Supplementary Information of Blank & Weber, J. Appl. Phys. 125,
+095302 (2019). Table S2 holds their own room-temperature TDTR on Si and on
+sapphire for 12 metals (Ag, Al, Au, Cu, Cr, Ir, Mo, Ni, Pd, Pt, Ta, W), next to
+literature values and Debye and sine-type DMM. All 24 rows are now project rows
+(`BLA19-*`) in `tests/benchmarks/kapitza_measured.csv` and
+`openkapitza/data/itr_measured.csv`, so `md/measured.py` has a Cu/Si reference
+for the first time.
+
+| Pair | Measured (MW/m²K) | Our Debye DMM | Ratio |
+|---|---|---|---|
+| Cu/Si | 269 | 201 | 0.75 |
+| Al/Si | 363 | 321 | 0.88 |
+| Cu/sapphire | 175 | — | — |
+| Al/sapphire | 160 | — | — |
+
+**Caveats, stated rather than resolved:**
+- S2 does not say which Si preparation its "TBC Si" column is. The main text
+  tested HF-cleaned and RF-etched Si and says RF-etched is always lower for
+  abrupt interfaces; S2's footnote drops literature on O-plasma-cleaned Si for
+  having an oxide. The column is taken as HF-cleaned (oxide-free), marked
+  "inferred" in the rows.
+- Temperature is room temperature; 300 K assumed. Film thickness is not given.
+- Al/Si 363 agrees with Minnich et al. (360) but is 1.9× Hopkins' best 193
+  (BOE-stripped). The measured Al/Si range is genuinely wide (clean 35–380 in
+  the full table); our Debye DMM sits inside it, not above it as the Hopkins-only
+  comparison suggested. The DMM stays a placeholder, not a bound.
+- Table S1's column labels for transverse and longitudinal sound speed are
+  swapped (Al lists 6360 as "transverse"). Not used.
+
+P1-6 now has measured targets for both die pairs: Al/Si (Hopkins; Blank &
+Weber) and Cu/Si 269. Converged MEAM runs remain on the cloud batch.
+
+## 50. Cloud batch results: Si/Cu, Si/Al (± TTM), incoherent Si/Ge, 64 nm Si/Ge (24–25 Dec 2026)
+
+Ran on one AWS c7a.48xlarge (on-demand, Ohio; 4 slots × 48 ranks): the four
+heavy jobs from `scripts/prepare_cloud.py` plus the r07 re-run. Wall time about
+23 h, cost about $230: the machine ran at 0.67× the cost model, which the dry run
+had already shown. Re-measured from the copied files with `md/measure.py`
+(all frames, block error). Every value is a single run, and convergence is
+untested.
+
+| Job | h_K (MW/m²K) | Measured | Verdict |
+|---|---|---|---|
+| `sicu_pp` Cu/Si, MEAM, phonons | **237 ± 9** (late half 220 ± 8) | 269 (BLA19) | 0.82–0.88×; **not at steady state** |
+| `sial_pp` Al/Si, MEAM, phonons | **471 ± 18** | 158–193 (HOP10), 363 (BLA19) | steady state plausible |
+| `sial_ttm` Al/Si, MEAM + TTM | **476 ± 25** | same | same as phonon-only |
+| `sige_incoherent` Si/Ge 25:24, Tersoff | **487 ± 5** | 236–244 (CHE21) | ~2× |
+| `r07_rerun` Si/Ge 64 nm, Tersoff | **593 ± 30** | same | relax unsettled |
+
+**Cu/Si.** This is the first MD value that lands near a measurement. The run was
+still drifting, though. Hot-reservoir power rose 32 ± 8 % across the averaging
+window, and the temperature jump rose 18 ± 5 % across the production frames
+(22.5 → 27.8 K). h_K was therefore still falling. The last four frames give
+220 ± 8, and the converged value is probably at or below that. A longer
+production run (≥ 2 ns) is needed before quoting a number. Interface
+restructuring (Cu–Si intermixing under MEAM) is the first suspect and has not
+been checked.
+
+**Al/Si: electrons change nothing measurable.** TTM 476 ± 25 against
+phonon-only 471 ± 18 is a difference of +1 ± 7 %. This is consistent with the
+small end of the published e–ph penalty (−4 to −23 %, KB §24), and the series
+band (−25 %, P1-14) is too pessimistic for this MEAM cell. MEAM Al/Si reads 2.5×
+Hopkins' oxide-free TDTR but only 1.3× Blank & Weber's 363. The measured spread
+is wider than the MD error.
+
+**Si/Ge: misfit and strain are ruled out.** The relaxed 25:24 interface is fully
+bonded: 2.3 % (Si side) and 3.8 % (Ge side) of interface-plane atoms are not
+4-coordinated (2.75 Å cutoff), against 0.8 % in the bulk. There is no
+disordered layer and no open misfit network. All three cells agree: coherent
+483 ± 20, rescaled-Ge 526 ± 34 and incoherent 487 ± 5. The 2× gap to Cheng
+2021 is the potential (Tersoff transmission), or a real interface that is
+rougher or more intermixed than the abrupt MD one, not the cell construction.
+
+**Length trend (Tersoff Si/Ge):** 483 (16 nm), 518 (32 nm), 593 ± 30 (64 nm).
+It is still rising with length, the opposite of converging toward the measurement.
+The 64 nm value carries NEMD_RELAX_UNSETTLED (the piston wall moved −0.82 Å
+after the relaxation), so it is low confidence. (28 Dec: a second seed gives
+547 ± 15; the mean is 570 ± 25 and the rise is 2.6σ, see §59.)
+
+## 51. Temperature dependence of Tersoff Si/Ge, 300–400 K (S-11, 25 Dec 2026)
+
+Ran on Aria's Mac (M3 Pro, 5 MPI ranks, about 1.4 h each) from
+`scripts/prepare_temperature.py`. The cell is the 16 nm base rung, 35k atoms;
+only the thermostat and reservoir temperatures change. Measured with
+`md/measure.py`. No run carries a steady-state or health warning above
+severity 1.
+
+| T (K) | h_K (MW/m²K) |
+|---|---|
+| 300 (base rung r00) | 483 ± 20 |
+| 350 | 463 ± 16 |
+| 400, seed 1 | 461 ± 30 |
+| 400, seed 2 | 502 ± 26 |
+| 400, mean of seeds | 482 ± 21 |
+
+The two 400 K seeds differ by 41 (1.0σ combined), so seed-to-seed scatter is
+about the size of the quoted block error. The block error is honest here.
+
+**Result:** h_K is flat from 300 to 400 K within ±5 %. Classical Tersoff MD
+already includes full anharmonicity and equipartition, and inelastic channels
+do not grow enough over this range to show. The 2× excess over Cheng 2021 is
+therefore not a temperature artefact, and service temperatures up to 400 K
+need no temperature correction in the MD term beyond the quantum bracket
+below θ_D (KB §31), which narrows as T rises.
+
+## 52. Surface-spectrum slope model: the stylus-equivalent (σ, m) (P0-12, 26 Dec 2026)
+
+**Problem.** CMY's constants were fitted to (σ, m) read off stylus traces.
+For a self-affine surface the profile PSD falls as q^-(1+2H), so σ is set by
+the longest wavelengths an instrument keeps and the rms slope by the shortest
+(Persson et al. 2010, KB §24; Jacobs, Junge & Pastewka 2017, Eq. 8). The slope
+"of a surface" therefore has no value without a bandwidth. An AFM slope fed to
+CMY over-predicts h_c by the ratio of slopes, which is easily 3–100×.
+
+**Model** (`contact/psd.py`):
+1. Form the profile (line-scan) PSD from a line profile, from a height map (rows,
+   plus columns when square), or from a table (`psd_from_table`, which also takes
+   the Jacobs 2017 convention: 2π times ours), or use a parametric self-affine
+   spectrum (`self_affine_psd`).
+2. Choose the stylus band from ISO 4288 Table 1 (λ_c from Ra) and ISO 3274
+   Table 1 (λ_s = 2.5 µm up to λ_c = 0.8 mm, then 8 and 25 µm). Ra is computed in
+   the band itself, iterated to a fixed point.
+3. Weight the PSD by the ISO 16610-21 Gaussian filters (amplitude 50 % at λ_c and
+   at λ_s, power weight squared) and integrate: σ² = 2∫w C dq and
+   slope_rms² = 2∫w q² C dq. Then m = √(2/π)·slope_rms, the mean absolute slope
+   for Gaussian slopes.
+4. Where the band reaches past the data: above q_max, a power law fitted to the
+   last decade below 2π/λ_s (this also gives H); below q_min, a flat spectrum.
+   The flat low end makes σ (and m) a **lower bound**, so h_c is too high in
+   proportion. A second pass continues the first decade's power law instead
+   (no roll-off, exponent clamped to the self-affine range) and is reported as
+   the upper bound (`m_upper`, `sigma_upper`). Data that never reach λ_s
+   (≥ 95 % of the slope extrapolated) are CRITICAL: no number is usable.
+   The share of each moment that comes from outside the data is reported.
+   SLOPE_FROM_PSD is INFO below 20 %, CAUTION from 20 %, WARNING from 50 %.
+
+**Use.** Call `build_joint(topography_a=<file or ProfilePSD>, ...)`. In the
+agent, it is the `topography_a/_b` question, asked when that side's slope is left
+blank. Explicit numbers win. **The recommended split for AFM data is σ from a
+stylus trace (typed in) and m from the AFM spectrum**, because an AFM scan
+(10–100 µm) cannot see the waviness that sets σ in a 0.08–0.8 mm band. Files
+read: two columns (x, z), one column (z, with `topography_dx_um`), a matrix
+(height map, e.g. a Gwyddion text export), or `.npy`.
+
+**Checks** (`tests/test_psd.py`, synthetic random-phase surfaces with H = 0.8,
+0.5 µm rms):
+
+| Data | m vs band truth | σ vs band truth |
+|---|---|---|
+| stylus-like trace, 4 mm at 0.5 µm | within 5 % (0.1 % in the dev run) | within 8 % |
+| AFM-like scan, 40 µm at 20 nm | within 15 % (raw AFM slope 2.5× high) | low (flagged lower bound) |
+| coarse trace, 4 µm pitch (above λ_s) | within 20 %, H recovered ±0.1 | — |
+
+A polished-Si case (σ = 50 nm over the full spectrum, H = 0.85, AFM 10 µm at
+20 nm) gives a stylus-equivalent m = 0.035 against a band truth of 0.036, while
+the raw AFM slope is **8× higher**. This is the error the model removes.
+
+**Not modelled:** the tip's own mechanical filtering (a 2 µm tip follows
+wavelengths down to about 2π√(R h_rms), below 2.5 µm for sub-micron roughness;
+Jacobs 2017 Eq. 16), AFM tip-convolution artefacts, non-Gaussian slope
+distributions, and anisotropic finishes (turned or lapped lay). For a lay,
+measure across it, as stylus practice does.
+
+**Real-data check (26 Dec): polished UNCD on Si** (Gujrati et al., Surf. Topogr.
+Metrol. Prop. 9, 014003 (2021); data doi:10.57703/ce-wcqj3, CC BY 4.0; copied to
+`~/ok_jobs/topography/puncd_wcqj3` on the Mac, not in the repo). The surface was
+measured with a KLA Alpha-Step IQ stylus (5 µm tip; 0.5–5 mm traces at 0.1 µm),
+a Dimension V AFM (100 nm–5 µm maps, 512²) and a TEM. **Reference:** the eight
+stylus traces through the ISO band (Ra ≈ 0.7 nm → λ_c = 0.08 mm, λ_s = 2.5 µm)
+give m = 0.00064–0.00103, 0.00066 pooled from the 5 mm traces, with
+σ = 0.86 nm. **Prediction from the AFM maps alone:**
+
+| AFM scan | stylus-equivalent m (lower – upper) | ÷ stylus | raw AFM m ÷ stylus |
+|---|---|---|---|
+| 5 µm, tip 19 | 0.00076 – 0.00096 | 1.15–1.45 | 39× |
+| 5 µm, tip 20 | 0.00076 – 0.00091 | 1.16–1.38 | 43× |
+| 5 µm, tip 18 | 0.00191 – 0.00288 | 2.9–4.4 | 54× |
+| ≤ 1 µm (8 maps) | not usable | — | flagged CRITICAL |
+
+The model turns a 40–55× slope error into 1.15–1.45× on two of three 5 µm maps
+and about 3× on the third, which reads higher everywhere (another spot, or
+tip wear). Scans shorter than the 2.5 µm cutoff cannot see the band, and the
+code now says so (CRITICAL) instead of returning a number. The upper bound
+(power-law continuation below the data, no roll-off) brackets nothing better
+than the flat lower bound here. The lower bound is the default and stays so.
+**Caveat on the reference:** the stylus PSD in the band is flat to rising
+(fitted H < 0), so at 0.9 nm rms the Alpha-Step is near its noise floor, and
+Gujrati et al. note a stylus artefact on this sample. The true band slope may
+be below 0.00066, which would make the AFM predictions read slightly higher
+still.
+
+**Second check: as-grown UNCD** (same paper; data doi:10.57703/ce-8sc7t, CC BY 4.0;
+`~/ok_jobs/topography/uncd_8sc7t`). It is 8× rougher (σ ≈ 7 nm in the band), so
+the stylus is well above its floor. **Reference:** 20 stylus traces (0.3–10 mm
+at 0.1 µm) through the ISO band (λ_c = 0.08 mm) give m = 0.0061–0.0074,
+median 0.0065 for traces ≥ 1 mm. Trace length barely matters, as it should.
+
+| AFM map | stylus-equivalent m (lower – upper) | ÷ stylus | raw AFM m ÷ stylus |
+|---|---|---|---|
+| 50 µm | 0.0067 | **1.03** | 12× |
+| 25 µm | 0.0068 | **1.05** | 13× |
+| 10 µm | 0.0076 – 0.0078 | **1.17–1.21** | 20× |
+| 5 µm | 0.0085 – 0.0114 | **1.31–1.76** | 34× |
+
+The model recovers the stylus slope within 5 % from AFM maps ≥ 25 µm, and the
+error grows smoothly as the scan shrinks toward λ_s, as the extrapolated share
+(0 → 57 %) and the flag severity say. Across both surfaces, **use AFM maps of
+at least 10–25 µm; 5 µm maps give a usable bracket; maps under 2.5 µm give
+nothing.**
+
+**Third and fourth checks: NCD and MCD** (same paper; doi:10.57703/ce-cjy6s and
+ce-mz7z5; `~/ok_jobs/topography/{ncd_cjy6s,mcd_mz7z5}`). These are rougher
+again (σ 56 and 72 nm, Ra in the 0.25 mm λ_c class). Only 5 µm AFM maps exist.
+Six stylus traces each give m = 0.041–0.045 (NCD) and 0.050–0.054 (MCD).
+
+| Surface | σ (band) | 5 µm AFM, model ÷ stylus (lower bound) | raw AFM ÷ stylus |
+|---|---|---|---|
+| polished UNCD | 0.9 nm | 1.15, 1.16, 2.9 | 39–54× |
+| UNCD | 7 nm | 1.31 (25/50 µm maps: 1.05/1.03) | 34× |
+| NCD | 56 nm | 1.06, 1.38, 1.50 | 8–10× |
+| MCD | 72 nm | 1.08, 1.08, 1.39 | 6–8× |
+
+**Across four surfaces and 13 maps of ≥ 5 µm: the lower bound (the default `m`)
+lands at 1.03–1.50× the stylus slope in 12 of 13 maps (one outlier at 2.9×),
+against 6–54× for the raw AFM slope.** It errs high, never low, because a 5 µm
+map leaves about 55 % of the band's slope² to the flat extension. The upper
+bound (no roll-off) is 3–5× high on these films and is a loose ceiling only.
+Practical rule: quote `m` from maps ≥ 25 µm as within ~5 %; from 5–10 µm maps,
+as 1.0–1.5× high.
+
+**Wider check, 26 Dec: eight more contact.engineering datasets** (all CC BY or
+CC0; copied to `~/ok_jobs/topography/ce-*`). Five had a usable stylus reference
+plus maps. Ratios are the model slope ÷ the median stylus-band slope.
+
+| Dataset | Surface, σ in band | Maps | Model ÷ stylus | Raw ÷ stylus |
+|---|---|---|---|---|
+| ce-whc88 | e-beam sinusoids on Si, 3.8 nm | AFM 20 µm ×3 | **1.15–1.16** | 18–22× |
+| ce-juks5 (A54) | smooth CrN, 7 nm (stylus spread 2.5×) | optical 96/288 µm | **1.10–1.12** | 5–12× |
+| | | AFM 5 µm / 20 µm | 1.41 / 2.94 | 16–30× |
+| ce-n79yw (C53) | smooth CrN, 17 nm | confocal 283 µm ×2 | **1.57–1.64** | 15× |
+| | | AFM 10 µm ×10 (two instruments) | **0.11–3.6** (8 of 10 at 0.1–0.45) | 3.5–200× |
+| ce-zduxj (T23) | rough CrN, 1.1 µm | AFM 10/25/50 µm | 0.24 / 0.61 / 0.84 (upper 0.59 / 1.02 / 1.18) | 0.8–0.9× |
+| ce-y2cwn, ce-c8qsu | binder-jet Inconel 625, 15–16 µm | WLI 10× (472 µm) ×6 | **1.38–2.44** | 70–90× |
+| | | WLI 50× (95 µm) ×6 | 2.1–4.3 | 260–410× |
+
+Not usable: ce-bkdm3 (its "profilometry" reference is a Keyence confocal map),
+ce-rptba (SEM cross-sections only), and AFM-only or optical-only sets (ce-nc8r6,
+brkvb, nx6qs, yx68s, 2t94p, 66ke3, v36zj, gk6rh, 9mvps, c3dby).
+
+**What the wider set says, stated plainly:**
+1. **The correction is always in the right direction and large.** The raw slope
+   misses by 4–400×; the model brings every map except one AFM set to within
+   0.25–4.3×, most within 1.1–1.8×.
+2. **Clean, well-sampled maps of ≥ 20 µm work: 1.10–1.64×** (sinusoids, optical
+   on CrN, 10× WLI on Inconel, the diamond films).
+3. **AFM data quality dominates when it is poor.** On C53, eight of ten 10 µm
+   AFM maps under-predict (0.1–0.45×) while the confocal maps of the same
+   sample give 1.6×. The likely cause is processing (line-by-line flattening
+   or plane fits remove the long-wavelength power the band needs) or drift.
+   On A54 a single 20 µm map reads 2.9×. The model cannot detect this from one
+   map. **Two or more maps, preferably from two instruments, should be required
+   before a slope is trusted**, and their spread reported.
+4. **Rough surfaces with a long roll-off (T23, σ 1.1 µm) are under-predicted by
+   AFM maps:** the flat lower bound is 0.24–0.84× and the upper bound 0.6–1.2×,
+   so the truth sits near the upper bound at 25–50 µm. For σ above ~0.5 µm the
+   band (λ_c = 0.8 mm) is far longer than any AFM scan, and an optical or stylus
+   measurement is needed anyway.
+5. **High-magnification WLI on very rough metal (Inconel, σ 15 µm) over-predicts
+   2–4×**, probably from optical spikes and dropouts at steep porous walls. The
+   10× maps are 1.4–2.4×.
+
+**Multi-map rule, built 26 Dec (`stylus_equivalent_multi`).** Each side can take
+several maps. They go through one band; maps with ≥ 95 % of the slope
+extrapolated are dropped; the median-slope map is used and the half-range is
+added to the uncertainty. One map raises CAUTION; a spread > 2× raises WARNING.
+On the real sets: C53's ten AFM maps 0.40× ± 1.7 with a 32× spread (WARNING),
+C53 confocal 1.57× (1.0× spread), A54 optical 1.10×, sinusoid AFM 1.16×.
+
+The honest summary is that the model removes the instrument-bandwidth error,
+which is the large and systematic part. It does not remove instrument and
+processing artefacts, which leave a factor of about 1.5–3 on typical data.
+
+Still untested: an engineering metal finish (ground, lapped, bead-
+blasted) with σ in the 0.1–1 µm CMY range, where the band is 0.8 mm wide. The
+Surface-Topography Challenge CrN set (Pradhan et al., Tribol. Lett. 73, 110
+(2025)) is the next candidate.
+
+## 53. Elastic branch checked against an exact elastic contact solver (P0-4, 26 Dec 2026)
+
+**Why a numerical reference.** Measured thermal contact data in the elastic
+regime on hard, smooth pairs are scarce. The searches of 7 Nov, 18 Dec and
+26 Dec found none tabulated: Garcia-Poulin & Bahrami 2019 (polished AlN and
+Al₂O₃ on SS304) are plastic on the steel side (γ 0.19–0.22) and give the data only
+in figures; Bahrami, Yovanovich & Culham 2005 and Milanez et al. 2003 are
+metals near the elastic–plastic boundary; Mikic & Rohsenow 1966 (MIT HTL
+TR-041) is plastic. For purely elastic half-spaces, however, the conductance
+follows exactly from the mechanics (Barber, Proc. R. Soc. A 459, 2003):
+h_c = (k_s/E*)·(−dp/dū). So an exact elastic contact solution is a reference
+for Mikic's correlation on any surface.
+
+**Solver** (`contact/bem.py`): periodic FFT boundary elements, Polonsky–Keer
+constrained conjugate gradient (Wear 231, 1999), stiffness by a centred
+difference of the mean gap. Checks (`tests/test_bem.py`): Westergaard wavy
+contact width exact to one pixel; h_c changes < 0.3 % from 256² to 1024² for
+the same surface at 8 px per shortest wavelength; h_c ∝ k_s/E*.
+
+**Synthetic Gaussian self-affine surfaces** (512², λ_s = 8 px, 4 seeds each,
+p/(E*·∇h_rms) = 10⁻³–3×10⁻², real area 0.3–7 %). Ratio is BEM h_c ÷ Mikic h_c
+with σ and m (mean absolute profile slope) taken from the same map:
+
+| H | q_r/q_L | BEM ÷ Mikic over the four loads | area ÷ Mikic group |
+|---|---|---|---|
+| 0.5 | 2 | 0.63, 0.65, 0.74, 0.83 | 0.88–0.93 |
+| 0.5 | 8 | 0.95, 0.88, 0.83, 0.83 | 0.96–1.11 |
+| 0.8 | 2 | 0.85, 0.59, 0.68, 0.77 | 0.86–0.89 |
+| 0.8 | 8 | 0.96, 0.90, 0.83, 0.83 | 0.94–1.07 |
+
+Mikic over-predicts by 5–40 % (typically ~20 %), and the BEM load exponent
+is close to 1 where Mikic has 0.94. Its real-area group √2P/(mE′) is within
+15 % of the BEM area. The scatter (±0.1 at the lightest load) is from the few
+contacts in one map.
+
+**Measured maps** (AFM maps from KB §52, plane-fitted, mirrored to periodic,
+≤ 512²; the 2× coarser grid changes the ratio by < 0.05 except as noted):
+
+| Map | σ, m | skew | BEM ÷ Mikic | area ÷ group |
+|---|---|---|---|---|
+| UNCD 10 µm | 14 nm, 0.117 | +0.55 | 0.63–0.65 | 1.05–1.13 |
+| UNCD 25 µm | 12 nm, 0.069 | +0.57 | 0.58 | 1.04–1.12 |
+| NCD 5 µm | 106 nm, 0.43 | +0.32 | 0.72–0.82 | 0.96–1.02 |
+| MCD 5 µm | 116 nm, 0.38 | +0.21 | 0.90–1.01 | 1.13–1.21 |
+| polished UNCD 5 µm | 1.9 nm, 0.023 | −0.75 | 1.13–1.21 | 3.4–4.1 |
+| polished UNCD 5 µm | 12 nm, 0.028 | −0.67 (max 1.5 σ) | 2.0–3.5 (coarse 2.2–3.9) | 2.3–3.0 |
+
+Optical maps (CrN, Inconel) were not used: their height spikes (kurtosis
+> 600) stall the solver and would need despiking first.
+
+**Conclusions.**
+1. On Gaussian and as-grown (positively skewed) surfaces Mikic's elastic
+   correlation is within 0.58–1.0× of the exact elastic result: it
+   over-predicts h_c by up to 1.7×, typically 1.2×. That bias is now stated with the
+   elastic branch.
+2. On polished surfaces (negative skew, peaks truncated at 1.5–3 σ) it
+   **under-predicts by 1.1–3.5×**, and the real area by 2–4×. This is the
+   elastic version of the truncated-Gaussian effect (P0-7, KB 8.1): with no
+   tall-asperity tail, load spreads over many plateaus. For polished hard pairs,
+   the Mikic number is a lower bound.
+3. This is a check of the correlation against exact elastic mechanics, not
+   against a thermal measurement: the half-space model, the composite-surface
+   reduction and the absence of adhesion are shared by both. A measured
+   elastic data set (polished ceramics or Si/Si in vacuum) is still wanted.
+
+### 53.1 Measured check: Si₃N₄ on Si₃N₄ in vacuum (Aikawa & Winer 1994)
+
+The first measured hard-pair data set (Wear 177, 25–32; supplied by Aria,
+digitised from Figs. 3–4 into `tests/benchmarks/si3n4_aikawa1994.csv`).
+Sintered Si₃N₄ disks, 25.4 mm, vacuum, 360–370 K, 0.1–11 MPa, first loading.
+E′ = 164.5 GPa, H = 14.7 GPa (bulk Vickers), k = 28 W/mK. Combined m from the
+paper's profile moments m₂ (10 mm stylus traces). σ is uncertain: the paper's
+m₀ gives 1.6–5× the σ that its Rₐ implies (Rₐ/0.8), so both are used.
+
+| Pairs | ψ = E′m/H | regime | measured ÷ CMY | measured ÷ Mikic | log-log slope |
+|---|---|---|---|---|---|
+| A, B, C semi-fine (σ 0.38–0.78 µm, m 0.11–0.12) | 1.26–1.38 | transition (both) | 1.16–1.42 (Rₐ σ), 1.73–2.05 (m₀ σ) | 0.78–0.94 (Rₐ σ), 1.17–1.48 (m₀ σ) | 0.67–0.84 |
+| D fine (σ 0.018–0.094 µm, m 0.013) | 0.15 | elastic | 0.57 (Rₐ), 3.1 (m₀) | **0.05 (Rₐ), 0.26 (m₀)** | 1.22 |
+
+(geometric means over each set's points.)
+
+**Semi-fine:** the measurements lie between the two branches the tool reports
+in the transition band, nearer Mikic. With the Rₐ-based σ, Mikic is 1.06–1.28×
+high, the same bias as against the elastic BEM (§53).
+
+**Fine (the elastic case):** the flat-face Mikic prediction is 4–20× too high,
+and h rises as P^1.22. Slopes above 1 are the signature of a macro-contact
+that grows with load. The paper gives no flatness, but a combined flatness of
+1.1 µm (fitted; typical of a lapped 25 mm disk) in this package's macro model
+(Bahrami 2004) brings Mikic plus R_L within 1.8× rms of every point (CMY plus
+R_L with 0.6 µm: 1.4×). For σ ~ 10–100 nm, conforming flats would need a
+flatness within 0.05–3 µm, which few real faces meet. **Change:** with no
+flatness given and combined σ < 0.1 µm, `FLATNESS_ASSUMED` is now a WARNING
+saying h_c is an upper bound (`contact/macro.py`, `SMOOTH_SIGMA`).
+
+**Limits of this check.** It uses one paper, digitised from figures. The
+semi-fine set is in the transition band, not purely elastic. The fine set is
+elastic, but its result depends on a flatness the paper does not report. The
+authors attribute some irreversibility to a soft surface oxide. A hard-pair set
+that reports flatness is still wanted.
+
+## 54. Spikes and multi-instrument stitching (D-2, D-1, 26 Dec 2026)
+
+**Despiking (`contact/psd.despike`).** A point is a spike when it departs
+from its local median (5 px, then 9 px) by more than 6 robust standard
+deviations of those departures and by more than 3 robust height spreads.
+The second test keeps the steep walls of rough surfaces. NaN dropouts are
+filled with the local median. Line profiles with gaps are now interpolated
+instead of joined end to end, which used to shift the pitch. Numpy only.
+
+On the real maps (KB §52), the fraction replaced was 0.01–0.05 % on the
+Inconel 10× maps and the AFM maps, 0.4–2.5 % on the Inconel 50× maps (mostly
+dropouts), and 0.6–0.7 % on the CrN A54 optical maps (kurtosis 635–830).
+The slope changed only on A54 (1.12 → 0.39× and 1.10 → 0.70× the stylus value)
+and on one C53 AFM map (1.30 → 0.47×). The Inconel 50× over-prediction (2–4×)
+is not caused by spikes.
+
+The A54 case shows the limit. PVD CrN carries droplets (macroparticles) that
+a stylus also rides over, so the "spikes" may be real, and the near-perfect
+1.1× agreement before despiking suggests they are. **Default behaviour:**
+maps are kept as measured. The despiked spectrum is computed alongside, and
+when the two slopes differ by more than 20 % the tool reports both
+(CAUTION) and widens the uncertainty to span them. `clean=True` removes the
+spikes and `clean=False` skips the check.
+
+**Stitching (`contact/psd.stitch_psds`).** Each spectrum is cut to its
+reliable window: from its first retained bin up to half its Nyquist
+wavenumber. The windows are merged on a log grid, and where they overlap log C
+is averaged with weights that fall to near zero at each window's edges. The
+median power ratio between instruments in an overlap is reported, and above
+3× it is a WARNING. Builder: `topography_combine="stitch"`. Agent:
+`topography_combine`, and `path@dx_um` gives each file its own pixel size.
+
+Real sets. Ratios are the model value ÷ the stylus band value:
+
+| Surface | instruments | best single m (σ) | stitched m (σ) | overlap mismatch |
+|---|---|---|---|---|
+| UNCD | AFM 10/25/50 µm | 1.01 (0.85) | 1.04 (0.86) | 1.4× INFO |
+| A54 CrN | optical 288/96 µm + AFM 20/5 µm | 1.12 (0.99) | 0.92 (0.90) | 6.6× WARNING |
+| C53 CrN | confocal 283 µm + AFM 10 µm | 1.64 (0.82) | 1.09 (0.74) | 16.9× WARNING |
+| Si sinusoid | optical 5×/10× + AFM 20 µm | 0.57–1.15 (0.36–0.64) | 0.74 (0.51) | 4.0× WARNING |
+| Inconel 625 | WLI 10× + 50× | 1.75 (0.50) | 1.90 (0.53) | 4.0× WARNING |
+
+Synthetic check (`tests/test_psd.py::Stitch`): a 4 mm "optical" profile and a
+40 µm "AFM" scan of one surface, stitched, give the band m and σ within 15 %
+with < 5 % extrapolated, while the AFM alone extrapolates > 30 % of σ².
+
+**What it does and does not do.** Stitching removes the extrapolation and the
+need to pick an instrument. It cannot make inconsistent instruments agree.
+On four of the five real sets the instruments disagree by 4–17× in their
+overlap, and the tool now says so instead of quietly using one of them.
+
+## 55. Elastic conductance from a measured map (D-3, 26 Dec 2026)
+
+**What it does.** `build_joint(contact_map_a=..., contact_map_b=...)` (agent
+field `contact_map`, `path@pixel_um`) takes a 2-D height map of one side, or
+of both. Two maps are resampled onto one grid and summed into the composite
+surface; one map is treated as one rough side against a flat. The map is
+despiked (§54), cropped square, block-averaged to ≤ 160 px, plane-levelled and
+mirrored to periodic. If the joint's elastic branch is used, the exact elastic
+contact (§53) is solved on the map at the joint's P/E*. The ratio of that
+result to Mikic on the same map's σ and m is a **shape factor**. The elastic
+branch then uses Mikic with the user's (stylus-equivalent) σ and m times that
+factor. The real-area fraction is corrected the same way. So the map supplies
+the surface's shape, and its σ and m do not replace the stylus band values.
+
+**Guards.** If fewer than 100 pixels of the map touch at the working load,
+the map is not used and Mikic alone is kept (CAUTION). A factor outside
+0.67–1.5 is a CAUTION. Plastic joints ignore the map (INFO). The factor is
+cached per map and reused within ±30 % of P/E*, so the uncertainty sampling
+does not re-solve: a joint run with a map takes about 1 s instead of 0.5 s.
+Grid check: 160 px gives 1.398 against 1.412 at 256 px on a synthetic map.
+
+**Factors on the real maps** at p/(E*·∇h_rms) = 3×10⁻³, 10⁻², 3×10⁻²:
+
+| Map | factor | contact px |
+|---|---|---|
+| UNCD AFM 25 µm | 0.56, 0.58, 0.64 | 151–1412 |
+| polished UNCD AFM 5 µm (two) | 3.9, 2.2, 1.4 / 1.2, 1.1, 1.5 | 413–3318 |
+| NCD AFM 5 µm | 0.84, 0.72, 0.74 | 136–1195 |
+| CrN A54 optical 288 µm (0.58 % despiked) | 0.78, 0.81, 1.06 | 364–4018 |
+| CrN C53 confocal 283 µm | 0.19, 0.34, 0.80 | 69–2715 |
+| Si sinusoid AFM 20 µm | 1.04, 0.79, 0.83 | 180–1500 |
+| Inconel WLI 10× 472 µm | 0.34, 0.28, 0.57 | 169–2195 |
+
+The optical maps, which stalled the solver before despiking (§53), now solve
+in 5–25 s. At light load the correction depends strongly on the surface:
+0.2× for C53 and 3.9× for one polished UNCD map. For those surfaces a map is
+worth giving.
+
+## 56. Water and hydrocarbon films at the contact (S-7 / D-4, 26 Dec 2026)
+
+Surfaces assembled in air carry adsorbed water and adventitious
+hydrocarbons, typically 0.3–1 nm. `structure/contamination.py` puts such a
+film between the two solids of the non-bonded column (§26: one Tersoff per
+side, so no bond forms across) and writes the NEMD job;
+`scripts/prepare_contamination.py` writes the sweep.
+
+**Force fields (published, nothing fitted here).**
+
+- Water: SPC/E (Berendsen et al. 1987), rigid by SHAKE. Electrostatics by
+  damped shifted force (Fennell & Gezelter 2006, α = 0.2 Å⁻¹, 12 Å),
+  because z is non-periodic and Ewald would need a slab correction.
+  `coulomb="cut"` falls back to a plain cut-off when LAMMPS lacks EXTRA-PAIR.
+- Alkane: TraPPE-UA (Martin & Siepmann 1998), n-decane by default, with
+  harmonic bonds at 1.54 Å in place of fixed lengths, the TraPPE angle and
+  the OPLS-form torsion. United atoms: no C–H modes, which sit far above the
+  0–15 THz solid phonons that carry the heat.
+- Solid–film: UFF for the solid, Lorentz–Berthelot mixing, H without LJ.
+  The solid is uncharged, so water feels it only through LJ: this is a
+  **bare, weakly wetting face**. An OH-terminated (hydrophilic) oxide face,
+  where water bonds strongly and h is higher, is not modelled.
+
+**Cell.** Atom types 1 = A, 2 = B, 3–4 = film (O/H or CH₃/CH₂). The gap
+is the solid–film LJ distance on each face plus the film thickness. Water
+sits on a lattice at liquid density (fill 1.00, ρ = 1.00 g/cm³ for 3, 6
+and 10 Å); decane chains lie flat (ρ 0.72–0.76 g/cm³). The deck minimises
+the as-built film before SHAKE switches on, then runs the usual relax /
+equilibrate / steady / production stages. The film's MSD is written to
+`gas_msd.dat`, so a frozen film shows up.
+
+**Faces start dimerised (added 27 Dec).** The first version put the film on
+bulk-terminated (100) faces. Those pair up over nanoseconds and release
+~5 eV/nm² as heat while h is measured (§45: +40 K/ns in a dry cell with no
+thermostat). In the full-size decks they were still 0–5 % paired after the
+shortened relaxation. The 700 K anneal of §45 would boil the film, so
+`dimerize_face` builds the (2×1) pairs into the start structure
+(`FilmSpec.dimerized`, default on). The dry reference for comparison is
+therefore the annealed contact of §46 (43.7 ± 1.4 MW/m²K, HEX, 1 GPa); the
+dry sweep of §26 was unannealed and reads about 7 % low. Checked in LAMMPS
+on a 13–15 k atom cell (4 ps relaxation): built-in pairs stay 100 % on both
+faces (water held and at 1 GPa, decane), while bare faces under water had
+already gone from 0 to 17 % (Si) and 8 % (Ge). After equilibration the
+paired water cell sat 177 eV lower than the bare one, 4.7 eV/nm² of contact
+face: the heat §45 estimated (4.9), now not released during the run.
+
+**Smoke test (container, serial LAMMPS stable, 4.4–4.7 k atoms, short
+stages).** Both decks run to `OPENKAPITZA_DONE` with no error. The water
+film moves like a liquid (MSD ≈ 1.8 Å² per axis in 2 ps); decane is
+slower (0.4–0.6 Å²). Cost per step against a dry non-bonded cell of the
+same size: decane 1.0×, water 1.6–2× (Coulomb pairs out to 12 Å).
+LAMMPS warns "manybody potential with bonds… and special_bond
+exclusions": harmless here, since the Tersoff atoms carry no bonds.
+
+**Sweep (written, not run).** Same Si/Ge column and imposed-flux drive as
+the non-bonded sweep, so the dry LJ contacts there (lj1_p0, lj1_p1) are the
+reference: water 3, 6 and 10 Å with the gap held, water 6 Å under 1 GPa
+(confined, since the film cannot escape sideways in a periodic cell), and
+decane 6 Å. Expected cost on the M3 Pro: about 2× a dry case for water
+(3–6 h each), 1× for decane, so 15–25 h for the five.
+
+**What is not covered.** Dissociative adsorption and surface hydroxyls
+(needs ReaxFF or an MLIP, as S-8), capillary necks between asperities
+(a continuum effect for the gap model), and polar organics (flux residue).
+
+## 57. Native oxide on aluminium at the contact (S-8 / D-5, 26 Dec 2026)
+
+Aluminium in air grows 2–4 nm of amorphous oxide within minutes, so a
+pressed Al joint touches oxide to oxide at every spot.
+`structure/oxide.py` builds that column, `scripts/prepare_oxide.py` writes
+the sweep.
+
+**Charges (rebuilt 27 Dec 2026).** The first decks solved the charges every
+50 steps with the solver's default damping. Both were wrong, and neither
+shows in a run that merely ends cleanly. Checked by NVE total energy:
+
+- *Damping.* `fix qeq/slater … coul/streitz` takes the element parameters from
+  the pair style but not its Wolf α: it uses 0.20 Å⁻¹ unless told, while the
+  pair runs 0.31 (LAMMPS source; its shipped streitz example leaves it out
+  too). α-alumina, 1.8 k atoms: mismatched, the energy rises ~40 eV/ps;
+  matched (`alpha 0.31 wolf`), the drift is 0.05 eV/ps.
+- *Interval.* Matched, a solve every 5 steps still loses ~200 eV/ps, every 10
+  more. It has to be every step.
+- With both right the crystal is good: 4.01 g/cm³ (measured 3.99), charges
+  +2.87 / −1.92 e, C33 ≈ 480 GPa (measured 498).
+- *The quenched oxide is still unstable.* Next to the metal the charges run
+  away within 1–2 ps (mean O −1.98 → −2.32 e, single O to −3.9), atoms collapse
+  and are lost, also when the glass was made with fixed charges first. A
+  charge-bounded form exists in LAMMPS (`coul/ctip`), but with a different
+  short-range form and no Al–O set.
+
+**So the oxide now runs with fixed charges** (`OxideSpec.charges="fixed"`):
+Al +2.87, O −1.91, metal 0, neutral by construction. Quenched cell, 1.3 k
+atoms, NVE for 4 ps: stable. The printed total energy wanders by up to 0.5 eV,
+at any time step, and that is bookkeeping, not heat. The Al–Al pair energy in
+`AlO.eam.alloy` ends at 3.7 × 10⁻⁴ eV instead of zero at the 8.41 Å cutoff, so
+the energy steps each time a metal pair crosses it, while the forces do not.
+Counting those pairs explains the wander to 0.006 eV, which leaves
+under 0.002 eV/ps (about 0.01 eV/ps in a full 10 k-atom deck, against an
+imposed 0.15). **To check an oxide run for heating, correct for the pair count
+or compare the hot and cold fluxes; do not read etotal directly.** The three
+full-size decks (pressed 2 × 2 nm and 2 × 3 nm, fused) ran start to end with
+short stages. The price is stiffness: C33 740 GPa, 50 % too high, so
+sound along c is ~20 % too fast. **An oxide R from this model is an estimate**,
+to be quoted beside the measured 1.7–1.9 × 10⁻⁹ m²K/W of a native-oxide Al/Si
+boundary, not instead of it.
+
+**Potential.** Streitz–Mintmire (Phys. Rev. B 50, 11996, 1994): EAM plus
+Coulomb with the charges above (Wolf sum, α = 0.31 Å⁻¹, 10 Å, since z is
+non-periodic). It is the one classical potential shipped with LAMMPS that
+was fitted to Al and alumina together, so metal, oxide and the boundary
+come from one fit. Files `AlO.eam.alloy` and `AlO.streitz` come with
+LAMMPS. ReaxFF (no Al–O set ships with LAMMPS) and COMB3 were the
+alternatives; MLIPs are v2.
+
+**Cell.** `[Al A][oxide A] | contact | [oxide B][Al B]`, Al fcc (100) at
+4.05 Å, six atom types (metal, oxide Al and oxide O per side). The oxide
+starts as random stoichiometric Al₂O₃ at 3.05 g/cm³. In the deck the
+overlaps are pushed apart with a soft repulsion, the charges are solved,
+and the oxide is melted (3000 K, 10 ps) and quenched (default 5×10¹³ K/s)
+with the metal held still. `contact="pressed"` melts the two skins apart
+on either side of a wall at the plane, then closes the gap to 2.2 Å (skin B
+moves the full distance, side B's metal is stretched linearly to zero at
+the cold reservoir, so the reservoir and wall stay put), and the piston
+load presses two solid oxides together.
+`contact="fused"` melts one oxide of twice the thickness: a sintered or
+cold-welded spot, the upper bound. The bulk fits stop at the metal
+(`NEMDSpec.interface_film_ang`, used by `md/measure.py`), so the measured R
+covers both skins, the contact and both metal/oxide boundaries.
+
+**Smoke test of the first version, with the wrong charges** (container, serial,
+3.9 k atoms, 1.2 nm skins, 1000–2000
+steps per stage). All stages ran without error. After the quench the oxide
+charges were +2.25 / −2.02 e (Al / O), the metal ±0.09 e. The oxide had
+mixed about 4 Å into the first metal layers, and the skins had shrunk
+6–10 Å apart, which is why the closing step was added (checked on the
+quenched cell: 7.3 Å closed, 3.0 Å after minimising). The 4.5 nm smoke cell
+is too short to fit once the oxide is excluded (6 bins; the measurement
+refuses it, as it should). Cost:
+0.1 s per step, about 26 µs per atom-step, roughly 20× a Tersoff cell.
+82 % of that is the pair term; charge solves every 50 steps add little.
+
+**The wall between the skins (fixed 27 Dec).** It was a `wall/region`
+harmonic of 1 eV/Å² reaching 1.5 Å, i.e. 2.25 eV at the plane. In the
+full-size 20 Å pressed deck the ions' attraction across the plane beat that
+at 3000 K; an atom crossed and LAMMPS stopped ("Particle outside surface of
+region"). The 1.2 nm smoke cell with a shorter melt had not shown it. It is
+now `fix indent` with K = 20 eV/Å³ on planes 1.5 Å either side: 22 eV at the
+plane, and an atom that does cross is pushed back instead of ending the run.
+Checked: a full 10 ps melt on a 1.3 k atom cell left the skins 6.6 Å apart
+with nothing across the plane, and the full-size 20 and 30 Å decks (melt and
+quench shortened) came out of the 1 GPa relaxation 2.3 and 3.0 Å apart.
+
+**Cost of the sweep** (three cases, 10–11 k atoms with 8 nm of metal to fit
+per side, about 1.6 M steps each at 0.5 fs): about 4 days serial per case, so about a day per case on the M3
+Pro (5 ranks), or a few hours on one 64-core cloud machine. That is why
+the sweep is written but not run.
+
+**Limits.**
+- Phonons only. In aluminium the electrons carry the heat, and at the
+  metal/oxide boundary electron–phonon coupling adds a series term (S-3,
+  `md/electron_phonon.py`) that this run does not see. The MD R is the
+  phonon path, a lower bound on the joint's R.
+- The 1994 SM fit is to bulk phases. The quench is fast (open issue P2 on
+  quench rate applies here too).
+- Measured target: Hopkins et al. 2010 put a native-oxide Al/Si boundary
+  near 1.7–1.9 × 10⁻⁹ m²K/W. That is Al/oxide/Si, not this Al/Al cell, so
+  it is an order-of-magnitude check only.
+
+## 58. Si/a-SiO₂ at 8 nm: first run, and a time step that made heat (27 Dec 2026)
+
+**First run** (Mac, 1e12 K/s glass, strong bonding, 8.5 k atoms, 0.5 fs,
+1 ns, 83 min): **1.42 ± 0.54 GW/m²K**, R = 0.70 × 10⁻⁹ m²K/W, inside Chen,
+Zhang & Li's strong class (0.83 ± 0.25). The bonding held through
+relaxation (16.0 → 16.1 Si–O bonds/nm², 119 %). Preliminary, for two
+reasons:
+
+- **Error.** The jump is 3 K, and frame-to-frame scatter gives 38 %.
+- **The reservoirs disagree by 31 %** (3.57 against 4.90 GW/m²). The cell
+  gave up 61 eV more to the cold side than it took from the hot side, in a
+  nearly straight line over 1 ns, at constant mean temperature.
+
+**Cause: the time step.** NVE from the relaxed cell at 300 K, total energy:
+
+| time step | drift |
+|---|---|
+| 1.0 fs | +1.0 eV/ps |
+| 0.5 fs | +0.03 to +0.06 eV/ps |
+| **0.25 fs** | none seen (< 0.003 eV/ps over 8 ps) |
+
+The 0.5 fs drift is the size of the reservoir mismatch (0.06 eV/ps, against a
+flux of 0.15–0.22). So the glass makes heat. The 13–15 % mismatch of the 4 nm
+cells (30 Oct) has the same cause in all likelihood. The bundled 4 nm decks
+keep 0.5 fs, the step they were run with.
+
+**Change.** `build_si_sio2.nemd_spec` now uses 0.25 fs.
+`scripts/prepare_sio2_long.py ROOT` rewrites the three built cells at 0.25 fs
+with 4 ns of production (about 9 h each on the Mac), as `sc/<case>/long`, no
+new quench. Four times the data should halve the error.
+
+**Checked for the same fault:** the water cell (SPC/E, SHAKE, 1 fs, 1 GPa)
+drifts 0.001 eV/ps, decane under 0.002, against an imposed 0.12: no change needed.
+
+**Rerun of the strong cell (30 Dec 2026, 0.25 fs, 4 ns, about 17 h):
+1.06 ± 0.11 GW/m²K, R = 0.95 ± 0.10 × 10⁻⁹ m²K/W.** This replaces the first
+value; both sit inside Chen's strong class (0.83 ± 0.25).
+
+- The heat balance is fixed: 829 eV in, 833 eV out over 4 ns, 0.5 %
+  apart (31 % before). Mean T 304–306 K, no trend.
+- The jump is 4.3 K, flat over the eight frames (−15 ± 32 %), and h stays
+  within 1.04–1.13 however many early frames are dropped.
+- Bonding after relaxation: 16.1 Si–O/nm², 119 % oxidised, no dangling O.
+- Limits: one glass (85 % fourfold Si, fewer than real silica), one seed, a
+  2.7 nm cross-section, and the Munetoh potential. The error is block
+  scatter only.
+
+The weak cell and the 10¹³ K/s glass are still to come.
+
+## 59. Si/Ge: second 64 nm run, and what 2 ns at 16 nm says about every 500 ps run (28 Dec 2026)
+
+Ran on Aria's Mac overnight 27–28 Dec (4 ranks). Tersoff, 300 K, ΔT 40 K.
+
+| Run | h_K (MW/m²K) | Notes |
+|---|---|---|
+| `sb/r07b_64nm`, 64 nm per side, seed 2, relaxation 2× longer | **547 ± 15** | hot and cold flux agree to 4 %; the relax warning of the first run is gone |
+| `r07_rerun`, same length, seed 1 (§50) | 593 ± 30 | relax unsettled |
+| **64 nm, mean of the two** | **570 ± 25** | they differ by 46 |
+| `sd/r00_equil`, 16 nm, 2 ns in 40 frames | 501 ± 16; **489 ± 18 without the first 100 ps** | the best 16 nm value; §17's 483 ± 20 agrees |
+
+**Equilibration time (P1-12).** The 16 nm run went into production only 20 ps
+after the reservoirs came on, on purpose. The jump rises to its plateau of
+22.8 ± 0.5 K with a time constant of **48 ± 13 ps**; from the third 50 ps
+frame on it is flat. So 100 ps steady, the old placeholder, costs about 1 %
+of h in a 500 ps average, and 200 ps (four time constants) removes it.
+`plan_campaign.py` now uses 200 ps for the base cell. Longer cells need more
+(the first 64 nm run showed 100 ps to be too short there, §17);
+keep ≥ 400 ps at 64 nm. The power-based test of `find_equilibration_time.py`
+cannot settle it: it stays unresolved over all 2 ns.
+
+**A 500 ps run is less certain than its error bar.** After the transient, the
+jump of the 2 ns run wanders slowly between 17 and 29 K. Averaged over any
+500 ps of it, h runs from **451 to 555**, a spread of ±34 (7 %). The block
+errors quoted for 500 ps runs (15–30) come from inside one window and miss
+that. Two consequences:
+
+- **Read every single 500 ps Si/Ge value as ±35 or more**, whatever its block
+  error says. Two seeds, or 2 ns, are the way to do better.
+- **The jump-trend test cries wolf on 8 short frames.** In a stationary
+  stretch of the 2 ns run, eight 50 ps frames show a trend of ±19 % (1σ) by
+  chance. The 64 nm run's NEMD_UNEQUILIBRATED flag (−15 ± 4 %, a falling jump,
+  where a missing steady state would make it rise) is inside that. It is
+  reported, not trusted.
+
+**Length axis, with honest errors:** 499 ± 35 (8 nm), 489 ± 18 (16), 518 ± 35
+(32), 570 ± 25 (64). The rise from 16 to 64 nm is 81 ± 31, 2.6σ. A length-free
+constant fits with χ² = 7.4 for 3 degrees of freedom (p ≈ 0.06). So h
+**probably** rises with length; §50's "not in doubt" was too strong. 1/h
+against 1/L gives 562 ± 26 for infinite length from all four points and
+597 ± 36 without the 8 nm cell: **low confidence**, the 128 nm run (S-B) is
+what would settle it. None of this closes the 2× gap to the measured 236–244
+(§50).
+
+## 60. The Pzz a deck printed was wrong: stress locked in the frozen walls (28 Dec 2026)
+
+**Symptom.** The water cell `water3A_p0`, relaxed at zero load, reported +0.30
+GPa over the piston stage and +0.21 GPa through production.
+
+**Cause.** LAMMPS's `pzz` is the virial of every atom in the box, the frozen
+walls included. The top wall is rigid Ge at the Si in-plane spacing and the as-built
+height, so it carries about 5 GPa of its own. No force on the piston feels
+that, but the average does. Split by group on the relaxed water cell: bottom
+wall −1,543 bar, top wall +4,579, sum **+3,035**; the piston stage had printed
+**+3,035**. The mobile cell itself was at zero, as asked. The offset scales as
+wall over column: 0.3 GPa at 21 nm, hidden (0.01 GPa) in the 128 nm column.
+
+**What it did not affect.** The dynamics: the piston works on forces, so every
+load applied so far was the load asked for, and no h_K changes. Only the
+printed Pzz, and the flags that read it (NEMD_RELAX_UNSETTLED above 0.2 GPa,
+the production stress check), were off.
+
+**Real state of that cell.** 0.21 − 0.30 = −0.09 GPa in production, a slight
+tension; four 8 ps runs from the relaxed cell give −0.05 and −0.14 GPa on the
+two walls. Freezing a breathing cell at its mean height is good to about 0.1 GPa.
+
+**Change.** Decks with a piston now print Pzz from the force on the frozen
+walls over the area. Checked on 6 nm Si/Ge cells: the piston
+stage reads 0.99 GPa under 1 GPa and −0.01 at zero load. In production, once
+the wall is frozen, both cells sit 0.16–0.20 GPa lower than the load: at 6 nm
+that is 0.05 Å of wall height, so it shrinks as the column grows.
+
+**Decks already queued on the Mac** (contamination, Si/SiO₂ long, oxide) print
+the old value. Correct them with the wall virial of `relaxed.data` before
+reading a stress flag. The strained-wall origin also applies to old Pzz
+readings in §16–§17.
+
+## 61. Water and decane films between Si and Ge (29 Dec 2026)
+
+Mac runs from `scripts/prepare_contamination.py` (HEX drive, 1 ns production).
+Dry references, same drive: the ×1 LJ contact of §26, 18.1 ± 1.0 MW/m²K at 0
+GPa and 41.1 ± 0.8 at 1 GPa (43.7 ± 1.4 annealed, §46).
+
+| Film | Load | **h (MW/m²K)** | Dry contact |
+|---|---|---|---|
+| water 3, 6, 10 Å | 0 | **15 ± 1.5** (one value for all three) | 18.1 ± 1.0 |
+| decane 6 Å | 0 | **14 ± 2** | 18.1 ± 1.0 |
+| water 6 Å | 1 GPa | **43 ± 3** | 41–44 |
+
+**In short: a nanometre of water or oil does not add a resistance worth
+modelling to a van der Waals contact.** It takes the place of the dry contact
+and conducts about the same, at both loads. Pressure matters three times over;
+the film does not. This holds for bare, unreactive faces only.
+
+**Zero-load water in detail:**
+
+| Film | ΔT over production | h, last 500 ps | h, exponential fit |
+|---|---|---|---|
+| water 3 Å | 45 → 60 K | 16.0 | 15.2 ± 0.7 |
+| water 6 Å | 40 → 63 K | 15.8 | 15.4 ± 0.4 |
+| water 10 Å | 44 → 61 K | 16.3 | 13.9 (time constant not resolved) |
+
+**Value to use: 15 ± 1.5 for all three.** The jump had not quite levelled
+off. The mean of the three curves fits 15.2 with a free time constant (350 ±
+90 ps) and 13.5 with the 760 ps that classical heat capacities give, so the
+error is the extrapolation, not the noise. The 1 ns averages (17.2, 17.1,
+17.8) are high: NEMD_UNEQUILIBRATED is right here. The deck was sized for h =
+50, so the start split (20 K) was a third of the real jump, and a joint this
+resistive fills slowly (C·L/2h). `prepare_contamination.py` now starts from the measured values.
+
+**Reading.**
+- Three times the film changes nothing. Water this thin adds about 0.5–1.5 ×
+  10⁻⁹ m²K/W of its own (0.6–0.8 W/m·K), against 65 × 10⁻⁹ for the joint: the
+  resistance sits at the two water–solid faces, not in the water.
+- At zero load a thin water film conducts about as well as the dry contact it
+  replaces, within about 2σ. This is a bare, weakly wetting face (§56); an
+  OH-covered face would be better coupled.
+- The film is a liquid (in-plane D = 2.5 × 10⁻⁹ m²/s, the bulk SPC/E value),
+  spread evenly with no dry patches. Both faces stayed fully dimerised.
+- The relax warnings (+0.30, +0.34, +0.54 GPa) are the frozen-wall offset of
+  §60: 0.30, 0.30 and 0.46 GPa from the relaxed cells. Corrected, all three
+  sat at −0.09 to −0.11 GPa in production.
+- **Decane at zero load** was still rising at the end (30 → 46 K over 1 ns,
+  still climbing in the last frame): 16.1 over the last 500 ps, 14.3 from the
+  heat-capacity fit. Low confidence beyond "similar to water". It is a liquid
+  too (in-plane D = 1.0 × 10⁻⁹ m²/s).
+- **Water at 1 GPa** is settled (no trend, −6 ± 8 %): 42.7 ± 1.3 by block
+  error, ± 3 with the window-to-window spread of §59. The gap closes from 12.9
+  to 9.5 Å, the film stays even, and it flows 3.7× slower (D = 0.68 × 10⁻⁹):
+  squeezed, not frozen. In real contacts such a film would partly squeeze out
+  sideways, which a periodic cell cannot show.
+- Errors against the dry contacts: the §26 dry cells had undimerised faces
+  (about 7 % low, §56), so differences under 10 % mean nothing here.

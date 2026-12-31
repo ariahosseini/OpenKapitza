@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import math
 import re
+import shlex
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -348,7 +349,7 @@ def build_interface(lmp: Path, glass: Cell, spec: InterfaceSpec, potential_dir: 
             seed=spec.seed, t_hot=spec.anneal_T, thermo=steps(1.0),
             anneal_steps=steps(spec.anneal_ps), cool_steps=steps(spec.cool_ps))
         (workdir / "anneal.in").write_text(deck)
-        run = subprocess.run([str(lmp), "-in", "anneal.in", "-log", "anneal.log"],
+        run = subprocess.run([*shlex.split(str(lmp)), "-in", "anneal.in", "-log", "anneal.log"],
                              cwd=workdir, capture_output=True, text=True, timeout=timeout)
         if run.returncode != 0 or "ANNEAL_DONE" not in run.stdout:
             errors = [l for l in run.stdout.splitlines() if "ERROR" in l]

@@ -414,7 +414,16 @@ class NEMDSpec:
     # Production then records the layer's mean-square displacement to
     # gas_msd.dat: in-plane diffusion tells a mobile 2-D fluid from an
     # adsorbed solid (the He question, KB 26, 35).
-    gas_type: int | None = None
+    gas_type: int | tuple[int, ...] | None = None
+    # Molecular interlayer (structure/contamination.py, open issue S-7): the
+    # atom style ("full" for water or alkanes) and the lines that define the
+    # bonded terms, special-bond exclusions and the rigid-water constraint.
+    atom_style: str = "atomic"
+    molecular_block: str | None = None
+    # A film at the interface (an oxide skin, KB 57): the bulk fits stop this
+    # far (A) from the contact plane on each side, so the measured R covers
+    # the whole film and both of its boundaries. 0 = the default fit windows.
+    interface_film_ang: float = 0.0
     # Intermixed interface (open issue S-9, KB 30): the n (100) atomic layers
     # nearest the plane, n/2 on each side, get a linear Ge fraction from
     # (0.5/n) to (1 - 0.5/n) by swapping atom types in place (`set type/ratio`,
@@ -539,13 +548,13 @@ DECK = """\
 units           metal
 dimension       3
 boundary        {boundary}
-atom_style      atomic
+atom_style      {atom_style}
 timestep        {timestep_ps:.6f}
 
 {structure_block}
 pair_style      {pair_style}
 {pair_coeff_line}
-
+{molecular_block}
 # ---- regions, in Angstrom -------------------------------------------------
 region          wall_lo  block INF INF INF INF INF {z_wall_lo:.4f} units box
 region          hot      block INF INF INF INF {z_wall_lo:.4f} {z_hot_end:.4f} units box
@@ -571,9 +580,10 @@ compute         tmobile gmobile temp
 velocity        gmobile create {t_init:.2f} {seed} mom yes rot yes dist gaussian
 {pressure_block}
 {equil_fixes}
-thermo_modify   temp tmobile
 thermo          10000
 thermo_style    custom step temp pe etotal press
+# after thermo_style, which resets thermo_modify to its defaults
+thermo_modify   temp tmobile
 run             {equilibrate_steps}
 # Stage checkpoint (md/checkpoint.py): a run killed before production resumes
 # from here instead of repeating relaxation and equilibration.
@@ -627,10 +637,10 @@ file reservoir_energy.dat screen no title "# time[ps] E_hot[eV] E_cold[eV]"
 # volume, and with relax_z the box includes empty headroom above the wall, so
 # raw pxx/pyy/pzz read low by slab/box (6 % on a 21 nm Si/Ge cell). The
 # health check prefers these columns.
-variable        slabf equal lz/(bound(all,zmax)-bound(all,zmin))
+{szz_note}variable        slabf equal lz/(bound(all,zmax)-bound(all,zmin))
 variable        sxx equal pxx*v_slabf
 variable        syy equal pyy*v_slabf
-variable        szz equal pzz*v_slabf
+variable        szz equal {szz}
 thermo_style    custom step temp press pxx pyy pzz {reservoir_thermo} v_sxx v_syy v_szz
 thermo_modify   temp tmobile
 {checkpoint_on}run             {production_steps}
@@ -842,6 +852,13 @@ print           "OPENKAPITZA_BOX lx $(lx:%.6f) ly $(ly:%.6f)"
 # stops when the net force on it vanishes. Viscous damping kills the
 # oscillation (time constant {damp_ps} ps). Defined in this order on purpose:
 # setforce runs first, aveforce averages what it leaves.
+# (production) Pzz from the forces on the two frozen walls, their mean.
+SZZ_NOTE = """\
+# Pzz comes from the forces on the two frozen walls, not the virial, which
+# also counts the stress locked inside those walls (KB 60).
+"""
+SZZ_FROM_WALLS = "0.5*(f_freeze_hi[3]-f_freeze_lo[3])/(lx*ly)*1602176.6"
+
 PISTON_ON = """\
 unfix           freeze
 fix             freeze_lo gwall_lo setforce 0.0 0.0 0.0
@@ -855,8 +872,11 @@ variable        zwall equal bound(gwall_hi,zmin)
 # oscillation leaves it -- the latter left up to +/-0.3 GPa in the first test.
 fix             zav all ave/time 10 {nrep} {relax_steps} v_zwall
 # Mean Pzz over the same window, printed below so the measurement can judge
-# whether the column had settled (NEMD_RELAX_UNSETTLED).
-variable        pzzv equal pzz
+# whether the column had settled (NEMD_RELAX_UNSETTLED). Read as the force on
+# the frozen bottom wall over the area, in bar (compression positive): the
+# virial `pzz` also counts the stress locked inside the frozen walls, which
+# shifted a 21 nm water cell by +0.30 GPa at zero load (KB 60).
+variable        pzzv equal -f_freeze_lo[3]/(lx*ly)*1602176.6
 fix             pzzav all ave/time 10 {nrep} {relax_steps} v_pzzv
 thermo_style    custom step temp press pxx pyy pzz lx ly v_zwall
 """
@@ -870,7 +890,7 @@ PISTON_OFF = """\
 variable        wfix_dz equal $(f_zav-v_zwall)
 variable        wfix_lo equal $(bound(gwall_lo,zmax))
 variable        wfix_hi equal $(bound(gwall_hi,zmin))
-print           "OPENKAPITZA_WALLFIX dz ${{wfix_dz}} pzz_mean_bar $(f_pzzav:%.2f)"
+print           "OPENKAPITZA_WALLFIX dz ${{wfix_dz}} pzz_mean_bar $(f_pzzav:%.2f) from wall"
 displace_atoms  gmobile ramp z 0.0 ${{wfix_dz}} z ${{wfix_lo}} ${{wfix_hi}} units box
 displace_atoms  gwall_hi move 0.0 0.0 ${{wfix_dz}} units box
 unfix           pzzav
@@ -1223,7 +1243,7 @@ def _gas_block(spec: NEMDSpec) -> str:
     return (
         "# Gas-layer mobility: mean-square displacement from the start of\n"
         "# production (unwrapped; centre-of-mass drift removed), in A^2.\n"
-        f"group           ggas type {spec.gas_type}\n"
+        f"group           ggas type {' '.join(map(str, spec.gas_type)) if isinstance(spec.gas_type, (tuple, list)) else spec.gas_type}\n"
         "compute         gmsd ggas msd com yes\n"
         f"fix             gasmsd all ave/time {spec.profile_every} 1 {spec.profile_every} "
         f"c_gmsd[1] c_gmsd[2] c_gmsd[3] file {GAS_MSD_FILE}\n")
@@ -1375,6 +1395,8 @@ def _build_input_deck_raw(spec: NEMDSpec) -> str:
 
     return DECK.format(
         checkpoint_on=checkpoint_on,
+        szz_note=SZZ_NOTE if spec.relax_structure and spec.relax_z else "",
+        szz=(SZZ_FROM_WALLS if spec.relax_structure and spec.relax_z else "pzz*v_slabf"),
         reservoir_fixes=res_fixes,
         equil_fixes=eq_fixes,
         equil_unfix=eq_unfix,
@@ -1382,6 +1404,8 @@ def _build_input_deck_raw(spec: NEMDSpec) -> str:
         reservoir_thermo="f_hot f_cold" if spec.flux_mode == "langevin" else "v_ehot v_ecold",
         checkpoint_off=checkpoint_off,
         structure_block=structure_block,
+        atom_style=spec.atom_style,
+        molecular_block=(spec.molecular_block.rstrip("\n") + "\n") if spec.molecular_block else "",
         element_a=spec.element_a,
         element_b=spec.element_b,
         pair_style=(spec.pair_block.strip().splitlines()[0].split(None, 1)[1]
@@ -1904,7 +1928,7 @@ def parse_relax_settle(path: Path | str) -> dict[str, float] | None:
     the echoed `displace_atoms gwall_hi move 0.0 0.0 <dz>` line.
     """
     import re
-    new = re.compile(r"^OPENKAPITZA_WALLFIX dz (\S+) pzz_mean_bar (\S+)")
+    new = re.compile(r"^OPENKAPITZA_WALLFIX dz (\S+) pzz_mean_bar (\S+)( from wall)?")
     old = re.compile(r"^displace_atoms\s+gwall_hi\s+move\s+0\.0\s+0\.0\s+(-?[\d.eE+-]+)\s+units")
     found = None
     try:
@@ -1913,7 +1937,8 @@ def parse_relax_settle(path: Path | str) -> dict[str, float] | None:
                 t = line.strip()
                 m = new.match(t)
                 if m:
-                    return {"dz": float(m.group(1)), "pzz_mean_bar": float(m.group(2))}
+                    return {"dz": float(m.group(1)), "pzz_mean_bar": float(m.group(2)),
+                            **({"pzz_from_wall": 1.0} if m.group(3) else {})}
                 m = old.match(t)
                 if m and found is None:
                     try:
