@@ -331,7 +331,7 @@ class JobBook:
         # one continues them: md/checkpoint.py has cut them back to the checkpoint)
         for stale in () if resume_step else ("job.done", "log.lammps", "stdout.log", "stderr.log",
                       "temperature_profile.dat", "reservoir_energy.dat", "relaxed.data",
-                      "emd_temperatures.dat"):
+                      "final.data", "emd_temperatures.dat"):
             p = wd / stale
             if p.exists() and e.attempts:
                 p.rename(wd / f"{stale}.attempt{e.attempts}")

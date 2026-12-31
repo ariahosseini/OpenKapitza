@@ -76,6 +76,18 @@ class Join(unittest.TestCase):
         self.assertGreaterEqual(ch.si_o_bonds_per_nm2, 0.0)
         self.assertAlmostEqual(sum(ch.suboxide.values()), 1.0, places=9)
 
+    def test_direct_si_si_bonds_are_counted_apart_from_oxygen(self):
+        # crystal Si at z = 10; glass Si 2.35 A above one, 2.9 A above another
+        # (not a bond); one O bonded to the third
+        pos = np.array([[2, 2, 10], [8, 2, 10], [2, 8, 10],
+                        [2, 2, 12.35], [8, 2, 12.9], [2, 8, 11.6]], float)
+        c = Cell(pos, np.array([SI_C] * 3 + [SI_OX] * 2 + [O_T]), np.zeros(3),
+                 np.array([12.0, 12.0, 30.0]), {1: 28.0, 2: 28.0, 3: 16.0},
+                 periodic=(True, True, False))
+        ch = interface_chemistry(c)
+        self.assertAlmostEqual(ch.si_si_bonds_per_nm2, 1 / 1.44)
+        self.assertAlmostEqual(ch.si_o_bonds_per_nm2, 1 / 1.44)
+
 
 class Capping(unittest.TestCase):
     def test_one_bridging_oxygen_per_vacant_site(self):

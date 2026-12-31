@@ -226,8 +226,10 @@ def build_resume_deck(deck: str, step: int, production_steps: int, dt_ps: float,
             settings[k] = c
         elif k == "restart":
             settings.pop("restart", None)
-    tail = [c for c in cmds[prod + 1:] if c.split()[0] in ("print",)]
+    after = cmds[prod + 1:]
+    tail = [c for c in after if c.split()[0] == "print"]
     tail = [c for c in tail if "OPENKAPITZA_DONE" in c] or tail[-1:]
+    tail = [c for c in after if c.split()[0] == "write_data"] + tail
 
     # the reservoirs restart their tallies at zero: carry the accumulated energy
     for name, fix_id, e0 in (("ehot", "hot", e_hot0), ("ecold", "cold", e_cold0)):

@@ -5174,7 +5174,34 @@ value; both sit inside Chen's strong class (0.83 ± 0.25).
   2.7 nm cross-section, and the Munetoh potential. The error is block
   scatter only.
 
-The weak cell and the 10¹³ K/s glass are still to come.
+**The weak cell (31 Dec 2026, same glass, 0.25 fs, 4 ns, about 20 h):
+1.25 ± 0.23 GW/m²K, R = 0.80 ± 0.15 × 10⁻⁹ m²K/W: no weaker than the strong
+one.** Chen's weak class is 4.27 ± 1.78 at 5.6 nm cell length.
+
+- **The comparison does not hang on the extrapolated jump.** Both cells have the
+  same glass, size and reservoir temperatures, so the flux compares the
+  whole stacks: 4.62 ± 0.11 against 4.51 ± 0.10 GW/m². Weak minus strong is
+  −0.2 ± 0.3 × 10⁻⁹ m²K/W; Chen's classes differ by +3.4.
+- **"Weak" names the cell as built, not as run.** It was built with a gap and
+  no bonds; the relaxation at zero load closed the gap. At the start of
+  production it had 2.5 Si–O bonds/nm² (18 % oxidised) **and 2.2 direct Si–Si
+  bonds/nm²**, which `interface_chemistry.py` did not count until now: 4.7
+  bonds/nm² against 16.4 in the strong cell. 12 % of the bare Si face had
+  dimerised.
+- **More bonds may have formed during the run.** The cell gave up 20 eV net over
+  4 ns at constant mean T (strong: 4 eV; the heat balance is 2.3 % off). A
+  few new Si–O bonds would release that, but the atoms at the end were not
+  saved. Decks now write `final.data`.
+- **Chen's weak cells were probably more open.** They are joined at a 2.7 Å
+  gap and held at temperature for 100 ps; no closing load is described.
+  Their weak value spreads from sample to sample (3.84 and 1.71 at 19.2 nm)
+  and falls with length (1.93 ± 1.04 at 76.8 nm).
+- **What it supports:** with this potential, about a quarter of the full bond
+  count already conducts like a fully bonded joint. It does not test an
+  unbonded joint, and one sample is not a class average. The 4 nm pair
+  of 30 Oct (1.17 and 1.06) said the same with less certainty.
+
+The 10¹³ K/s glass is still to come.
 
 ## 59. Si/Ge: second 64 nm run, and what 2 ns at 16 nm says about every 500 ps run (28 Dec 2026)
 

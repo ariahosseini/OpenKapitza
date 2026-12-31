@@ -645,6 +645,9 @@ thermo_style    custom step temp press pxx pyy pzz {reservoir_thermo} v_sxx v_sy
 thermo_modify   temp tmobile
 {checkpoint_on}run             {production_steps}
 {checkpoint_off}
+# The atoms as the run left them. relaxed.data is the START of the run; bonds
+# that form across an interface during production show only in this file.
+write_data      final.data
 print           "OPENKAPITZA_DONE area_m2 {area:.6e} interface_z_ang {interface_ang:.4f}"
 """
 
