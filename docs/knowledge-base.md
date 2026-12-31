@@ -5161,6 +5161,21 @@ new quench. Four times the data should halve the error.
 **Checked for the same fault:** the water cell (SPC/E, SHAKE, 1 fs, 1 GPa)
 drifts 0.001 eV/ps, decane under 0.002, against an imposed 0.12: no change needed.
 
+**Rerun of the strong cell (30 Dec 2026, 0.25 fs, 4 ns, about 17 h):
+1.06 ± 0.11 GW/m²K, R = 0.95 ± 0.10 × 10⁻⁹ m²K/W.** This replaces the first
+value; both sit inside Chen's strong class (0.83 ± 0.25).
+
+- The heat balance is fixed: 829 eV in, 833 eV out over 4 ns, 0.5 %
+  apart (31 % before). Mean T 304–306 K, no trend.
+- The jump is 4.3 K, flat over the eight frames (−15 ± 32 %), and h stays
+  within 1.04–1.13 however many early frames are dropped.
+- Bonding after relaxation: 16.1 Si–O/nm², 119 % oxidised, no dangling O.
+- Limits: one glass (85 % fourfold Si, fewer than real silica), one seed, a
+  2.7 nm cross-section, and the Munetoh potential. The error is block
+  scatter only.
+
+The weak cell and the 10¹³ K/s glass are still to come.
+
 ## 59. Si/Ge: second 64 nm run, and what 2 ns at 16 nm says about every 500 ps run (28 Dec 2026)
 
 Ran on Aria's Mac overnight 27–28 Dec (4 ranks). Tersoff, 300 K, ΔT 40 K.
