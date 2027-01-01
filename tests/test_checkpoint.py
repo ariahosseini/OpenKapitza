@@ -67,6 +67,15 @@ class Deck(unittest.TestCase):
         spec.checkpoint_frames = 0
         self.assertNotIn("restart.*.bin", build_input_deck(spec))
 
+    def test_final_atoms_are_written_after_production_also_on_resume(self):
+        spec = small_spec()
+        deck = build_input_deck(spec)
+        for d in (deck, build_resume_deck(deck, 4000, 8000, 0.001, 0.0, 0.0)):
+            self.assertEqual(d.count("write_data      final.data"), 1)
+            self.assertLess(d.rindex("\nrun "), d.index("write_data      final.data"))
+            self.assertLess(d.index("write_data      final.data"),
+                            d.rindex("OPENKAPITZA_DONE"))
+
     def test_resume_deck_rebuilds_the_production_state(self):
         spec = small_spec()
         r = build_resume_deck(build_input_deck(spec), 4000, 8000, 0.001, 1.5, -1.25)

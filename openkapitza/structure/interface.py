@@ -37,6 +37,7 @@ from .crystals import MASS, diamond
 
 SI_C, SI_OX, O_T = 1, 2, 3
 SI_O_BOND = 2.0               # A, bond cutoff for counting
+SI_SI_BOND = 2.7              # A; bonds sit near 2.35, the next shell starts past 2.8
 
 
 # Si(100): 2 surface atoms per a0^2 cell = 6.78 per nm^2. In a fully oxidised
@@ -246,6 +247,8 @@ class InterfaceChemistry:
     suboxide: dict[str, float]            # fraction of crystal Si within `band` of the
                                           # topmost one with n O neighbours (~3 planes)
     dangling_o: int                       # O with one Si neighbour near the interface
+    si_si_bonds_per_nm2: float = 0.0      # crystal Si bonded straight to glass Si; not
+                                          # part of `coverage`, but it carries heat too
 
     @property
     def coverage(self) -> float:
@@ -275,7 +278,10 @@ def interface_chemistry(cell: Cell, *, band: float = 4.0) -> InterfaceChemistry:
     oi, _, _ = pair_distances(cell, o_near, si_all, SI_O_BOND)
     n_si = np.zeros(len(cell.types), dtype=int)
     np.add.at(n_si, oi, 1)
-    return InterfaceChemistry(len(i) / area, sub, int(np.sum(n_si[o_near] == 1)))
+    si_g = np.nonzero((cell.types != O_T) & (cell.types != SI_C))[0]
+    k, _, _ = pair_distances(cell, near, si_g, SI_SI_BOND)
+    return InterfaceChemistry(len(i) / area, sub, int(np.sum(n_si[o_near] == 1)),
+                              len(k) / area)
 
 
 ANNEAL_DECK = """\

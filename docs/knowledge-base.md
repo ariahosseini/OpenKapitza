@@ -5174,7 +5174,53 @@ value; both sit inside Chen's strong class (0.83 ± 0.25).
   2.7 nm cross-section, and the Munetoh potential. The error is block
   scatter only.
 
-The weak cell and the 10¹³ K/s glass are still to come.
+**The weak cell (31 Dec 2026, same glass, 0.25 fs, 4 ns, about 20 h):
+1.25 ± 0.23 GW/m²K, R = 0.80 ± 0.15 × 10⁻⁹ m²K/W: no weaker than the strong
+one.** Chen's weak class is 4.27 ± 1.78 at 5.6 nm cell length.
+
+- **The comparison does not hang on the extrapolated jump.** Both cells have the
+  same glass, size and reservoir temperatures, so the flux compares the
+  whole stacks: 4.62 ± 0.11 against 4.51 ± 0.10 GW/m². Weak minus strong is
+  −0.2 ± 0.3 × 10⁻⁹ m²K/W; Chen's classes differ by +3.4.
+- **"Weak" names the cell as built, not as run.** It was built with a gap and
+  no bonds; the relaxation at zero load closed the gap. At the start of
+  production it had 2.5 Si–O bonds/nm² (18 % oxidised) **and 2.2 direct Si–Si
+  bonds/nm²**, which `interface_chemistry.py` did not count until now: 4.7
+  bonds/nm² against 16.4 in the strong cell. 12 % of the bare Si face had
+  dimerised.
+- **Whether more bonds formed during the run is not known.** The cell gave up
+  20 eV net over 4 ns at constant mean T (strong: 4 eV; the heat balance is
+  2.3 % off). That alone proves nothing: the strongly bonded 10¹³ K/s cell
+  below did the same, so slow relaxation of the glass is enough. The atoms at
+  the end were not saved; decks now write `final.data`.
+- **Chen's weak cells were probably more open.** They are joined at a 2.7 Å
+  gap and held at temperature for 100 ps; no closing load is described.
+  Their weak value spreads from sample to sample (3.84 and 1.71 at 19.2 nm)
+  and falls with length (1.93 ± 1.04 at 76.8 nm).
+- **What it supports:** with this potential, about a quarter of the full bond
+  count already conducts like a fully bonded joint. It does not test an
+  unbonded joint, and one sample is not a class average. The 4 nm pair
+  of 30 Oct (1.17 and 1.06) said the same with less certainty.
+
+**The 10¹³ K/s glass, strong bonding (31 Dec 2026, 0.25 fs, 4 ns, 9 h):
+1.11 ± 0.31 GW/m²K, R = 0.90 ± 0.25 × 10⁻⁹ m²K/W.** Cooling the glass ten
+times faster makes no difference this pair can resolve.
+
+- Whole stacks, fast minus slow: 4.32 ± 0.09 against 4.51 ± 0.10 GW/m², so
+  +0.4 ± 0.3 × 10⁻⁹ m²K/W. The sign fits the glass itself, which has more
+  defects (79 % against 85 % fourfold Si) and conducts slightly less: k =
+  1.10 ± 0.04 against 1.20 ± 0.03 W/mK from the slope between 11 and 17 nm
+  (measured silica: about 1.4).
+- Heat balance 786 eV in, 805 eV out, 2.5 %; mean T 304–306 K, no trend.
+  Bonding 16.5 Si–O/nm², 122 % oxidised, no dangling O.
+- The error is large because one frame's jump is 9.6 K and the rest lie between
+  1.5 and 5.1 K. Dropping the first two frames gives 1.5 ± 0.3; that is the
+  same scatter, not a better value.
+
+**All three 8 nm cells together** (1.06 ± 0.11, 1.25 ± 0.23, 1.11 ± 0.31):
+about **1.1 ± 0.1 GW/m²K, R ≈ 0.9 × 10⁻⁹ m²K/W**, in Chen's strong class
+and above the measured lower bound (0.6 GW/m²K, Kimling). Neither the quench rate
+nor the built bonding moves it beyond the error. One seed each.
 
 ## 59. Si/Ge: second 64 nm run, and what 2 ns at 16 nm says about every 500 ps run (28 Dec 2026)
 
