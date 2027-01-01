@@ -5188,10 +5188,11 @@ one.** Chen's weak class is 4.27 ± 1.78 at 5.6 nm cell length.
   bonds/nm²**, which `interface_chemistry.py` did not count until now: 4.7
   bonds/nm² against 16.4 in the strong cell. 12 % of the bare Si face had
   dimerised.
-- **More bonds may have formed during the run.** The cell gave up 20 eV net over
-  4 ns at constant mean T (strong: 4 eV; the heat balance is 2.3 % off). A
-  few new Si–O bonds would release that, but the atoms at the end were not
-  saved. Decks now write `final.data`.
+- **Whether more bonds formed during the run is not known.** The cell gave up
+  20 eV net over 4 ns at constant mean T (strong: 4 eV; the heat balance is
+  2.3 % off). That alone proves nothing: the strongly bonded 10¹³ K/s cell
+  below did the same, so slow relaxation of the glass is enough. The atoms at
+  the end were not saved; decks now write `final.data`.
 - **Chen's weak cells were probably more open.** They are joined at a 2.7 Å
   gap and held at temperature for 100 ps; no closing load is described.
   Their weak value spreads from sample to sample (3.84 and 1.71 at 19.2 nm)
@@ -5201,7 +5202,25 @@ one.** Chen's weak class is 4.27 ± 1.78 at 5.6 nm cell length.
   unbonded joint, and one sample is not a class average. The 4 nm pair
   of 30 Oct (1.17 and 1.06) said the same with less certainty.
 
-The 10¹³ K/s glass is still to come.
+**The 10¹³ K/s glass, strong bonding (31 Dec 2026, 0.25 fs, 4 ns, 9 h):
+1.11 ± 0.31 GW/m²K, R = 0.90 ± 0.25 × 10⁻⁹ m²K/W.** Cooling the glass ten
+times faster makes no difference this pair can resolve.
+
+- Whole stacks, fast minus slow: 4.32 ± 0.09 against 4.51 ± 0.10 GW/m², so
+  +0.4 ± 0.3 × 10⁻⁹ m²K/W. The sign fits the glass itself, which has more
+  defects (79 % against 85 % fourfold Si) and conducts slightly less: k =
+  1.10 ± 0.04 against 1.20 ± 0.03 W/mK from the slope between 11 and 17 nm
+  (measured silica: about 1.4).
+- Heat balance 786 eV in, 805 eV out, 2.5 %; mean T 304–306 K, no trend.
+  Bonding 16.5 Si–O/nm², 122 % oxidised, no dangling O.
+- The error is large because one frame's jump is 9.6 K and the rest lie between
+  1.5 and 5.1 K. Dropping the first two frames gives 1.5 ± 0.3; that is the
+  same scatter, not a better value.
+
+**All three 8 nm cells together** (1.06 ± 0.11, 1.25 ± 0.23, 1.11 ± 0.31):
+about **1.1 ± 0.1 GW/m²K, R ≈ 0.9 × 10⁻⁹ m²K/W**, in Chen's strong class
+and above the measured lower bound (0.6 GW/m²K, Kimling). Neither the quench rate
+nor the built bonding moves it beyond the error. One seed each.
 
 ## 59. Si/Ge: second 64 nm run, and what 2 ns at 16 nm says about every 500 ps run (28 Dec 2026)
 
